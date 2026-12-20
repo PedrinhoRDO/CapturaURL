@@ -1,0 +1,30 @@
+name: Publicar versão Windows
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-2022
+    if: github.repository == 'PedrinhoRDO/CapturaURL'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validar versão e gerar instalador
+        shell: pwsh
+        run: |
+          $v = (Get-Content baixador/VERSION -Raw).Trim()
+          if ($v -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -ne "v$v") { throw 'Versão divergente' }
+          ./packaging/build.ps1
+          (Get-FileHash work/release/CapturaURL-Setup.exe).Hash + '  CapturaURL-Setup.exe' | Set-Content work/release/SHA256.txt -Encoding ascii
+      - name: Publicar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:GITHUB_REF_NAME --json tagName
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          gh release create $env:GITHUB_REF_NAME --verify-tag --generate-notes work/release/CapturaURL-Setup.exe work/release/SHA256.txt
+

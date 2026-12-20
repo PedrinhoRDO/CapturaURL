@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CapturaURL</title>
+<style>
+    :root {
+      --bg-outer: #eef2f6;
+      --bg-app: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-sec: #475569;
+      --text-muted: #94a3b8;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #b45309;
+      --warning-soft: #fffbeb;
+      --success: #15803d;
+      --success-soft: #f0fdf4;
+      --radius: 8px;
+      --font: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg-outer);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 14px;
+    }
+
+    /* Janela Windows 11 980 x 680 */
+    .win11-window {
+      width: 980px;
+      height: 680px;
+      max-width: 100%;
+      background: var(--bg-app);
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.06);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Barra de título Windows 11 */
+    .titlebar {
+      height: 36px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-left: 14px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .titlebar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .titlebar-controls {
+      display: flex;
+      height: 100%;
+    }
+
+    .titlebar-btn {
+      width: 44px;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-sec);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.12s;
+    }
+    .titlebar-btn:hover { background: #f1f5f9; }
+    .titlebar-btn.close:hover { background: #e81123; color: #fff; }
+
+    /* Corpo principal */
+    .app-body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Sidebar 210px */
+    .sidebar {
+      width: 210px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 12px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 8px 18px;
+    }
+    .brand-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.2px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-sec);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      position: relative;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-item:hover { background: #f1f5f9; color: var(--text); }
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .nav-item.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--primary);
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      background: #e2e8f0;
+      color: var(--text-sec);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .nav-item.active .nav-badge {
+      background: #dbeafe;
+      color: var(--primary);
+    }
+
+    .dirty-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--primary);
+      margin-left: auto;
+      display: none;
+    }
+    .dirty-dot.visible { display: inline-block; }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Área principal com margem 24px */
+    .main-area {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .screen { display: none; flex-direction: column; gap: 16px; height: 100%; }
+    .screen.active {
+      display: flex;
+      animation: screenEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes screenEnter {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .screen.active .card {
+      animation: cardEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .screen.active .card:nth-of-type(2) { animation-delay: 0.04s; }
+    @keyframes cardEnter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Quando reduz motion estiver desativado nas configurações */
+    .no-motion *, .no-motion *::before, .no-motion *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .page-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .input, .select {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-family: var(--font);
+      font-size: 14px;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus, .select:focus { border-color: var(--primary); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    /* Botões */
+    .btn {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.975); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled {
+      background: #93c5fd;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-sec);
+      padding: 0 10px;
+      font-weight: 500;
+    }
+    .btn-ghost:hover { color: var(--text); background: #f1f5f9; }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12.5px;
+    }
+
+    /* Vídeo preview */
+    .media-preview {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .thumb-box {
+      width: 176px;
+      height: 100px;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      flex-shrink: 0;
+      background: linear-gradient(155deg, #0f172a 0%, #1e3a8a 42%, #f59e0b 85%, #fde68a 100%);
+      border: 1px solid var(--border);
+    }
+    .thumb-mountain {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(165deg, transparent 48%, rgba(15, 23, 42, 0.72) 48.5%),
+        linear-gradient(195deg, transparent 56%, rgba(30, 41, 59, 0.85) 56.5%);
+    }
+    .thumb-duration {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .media-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .media-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .media-source {
+      font-size: 13px;
+      color: var(--text-sec);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .details-toggle {
+      margin-top: 4px;
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      width: fit-content;
+      font-family: var(--font);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .details-arrow {
+      display: inline-block;
+      transition: transform 0.2s ease;
+    }
+    .details-toggle.open .details-arrow { transform: rotate(180deg); }
+
+    .details-box {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      margin-top: 0;
+      padding: 0 10px;
+      background: var(--bg-app);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--text-sec);
+      line-height: 1.45;
+      transition: max-height 0.24s ease, opacity 0.2s ease, margin-top 0.2s ease, padding 0.2s ease, border-color 0.2s ease;
+    }
+    .details-box.open {
+      max-height: 110px;
+      opacity: 1;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-color: var(--border);
+    }
+
+    /* Seletor customizado (para demonstrar 06-Audio dropdown aberto) */
+    .custom-select-wrap { position: relative; }
+    .custom-select-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+      z-index: 30;
+      padding: 4px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top center;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .custom-select-menu.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+    .custom-option {
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .custom-option:hover { background: var(--bg-app); }
+    .custom-option.selected {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .footer-actions {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    /* Perfil & Destaques */
+    .profile-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .profile-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1d4ed8, #60a5fa);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+    }
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-sec);
+      cursor: pointer;
+      font-family: var(--font);
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    .highlights-grid {
+      display: flex;
+      gap: 22px;
+      padding: 6px 0;
+    }
+    .highlight-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .highlight-item:hover { transform: translateY(-2px); }
+    .highlight-item:active { transform: scale(0.95); }
+    .highlight-ring {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      padding: 3px;
+      border: 2px solid var(--border);
+      position: relative;
+      transition: all 0.18s ease;
+    }
+    .highlight-item.selected .highlight-ring {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+    .highlight-cover {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    .highlight-check {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      border: 2px solid #fff;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .highlight-item.selected .highlight-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .highlight-name {
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .highlight-item.selected .highlight-name {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .unavailable-box {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 8px;
+      background: var(--bg-app);
+      border: 1px dashed #cbd5e1;
+      color: var(--text-sec);
+    }
+    .unavailable-box.visible { display: flex; }
+
+    /* Fila & Histórico */
+    .list-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      animation: rowEnter 0.22s ease both;
+    }
+    @keyframes rowEnter {
+      from { opacity: 0; transform: translateX(-6px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .list-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .list-row:first-child { padding-top: 0; }
+
+    .mini-thumb {
+      width: 56px;
+      height: 36px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #1d4ed8, #93c5fd);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .row-main { flex: 1; min-width: 0; }
+    .row-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .row-sub { font-size: 12.5px; color: var(--text-sec); margin-top: 2px; }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .status-warn { background: var(--warning-soft); color: var(--warning); }
+    .status-err { background: var(--danger-soft); color: var(--danger); }
+    .status-ok { background: var(--success-soft); color: var(--success); }
+
+    /* Configurações */
+    .tabs {
+      display: flex;
+      gap: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 8px 2px 10px;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-sec);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      font-weight: 600;
+      border-bottom-color: var(--primary);
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 14px; font-weight: 500; color: var(--text); }
+    .setting-desc { font-size: 12px; color: var(--text-sec); margin-top: 2px; }
+
+    /* Switch */
+    .switch {
+      width: 40px;
+      height: 22px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      position: relative;
+      cursor: pointer;
+      border: none;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+    .switch.on { background: var(--primary); }
+    .switch.on::after { transform: translateX(18px); }
+
+    /* ======================================================
+       TELA DE ABERTURA (SPLASH SCREEN FULL-WINDOW & 2 TEMAS)
+       ====================================================== */
+    .splash-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    .splash-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-card {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+      transition: background 0.35s ease;
+    }
+
+    .splash-card.theme-blue {
+      background: linear-gradient(145deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%);
+    }
+
+    /* Ondas animadas em loop infinito */
+    .splash-waves {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease;
+    }
+    .splash-waves svg {
+      width: 200%;
+      height: 100%;
+      animation: waveSlide 6s linear infinite;
+    }
+    @keyframes waveSlide {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .splash-center-group {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translateY(-16px);
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .splash-card.finishing .splash-center-group {
+      transform: translateY(16px);
+    }
+    .splash-card.finishing .splash-waves {
+      transform: translateY(22px) scale(1.03);
+      opacity: 0.72;
+    }
+
+    .splash-logo-wrap {
+      width: 84px;
+      height: 84px;
+      border-radius: 20px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 28px rgba(29, 78, 216, 0.32);
+      margin-bottom: 16px;
+    }
+    .splash-logo-wrap::after {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,0.28) 50%, transparent 65%);
+      animation: sheenSweep 4s ease-in-out infinite;
+    }
+    @keyframes sheenSweep {
+      0%, 100% { transform: translateX(-55%); }
+      50% { transform: translateX(55%); }
+    }
+
+    .splash-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+    .splash-card.theme-blue .splash-title { color: #ffffff; }
+
+    .splash-loader-group {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      transition: transform 0.65s ease, opacity 0.65s ease;
+    }
+    .splash-card.finishing .splash-loader-group {
+      transform: translateY(18px);
+      opacity: 0;
+    }
+
+    .splash-bar {
+      width: 210px;
+      height: 3px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+      position: relative;
+    }
+    .splash-card.theme-blue .splash-bar {
+      background: rgba(255, 255, 255, 0.24);
+    }
+    .splash-bar-pill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 70px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #1d4ed8, #60a5fa, transparent);
+      animation: barGlide 1.6s ease-in-out infinite;
+    }
+    .splash-card.theme-blue .splash-bar-pill {
+      background: linear-gradient(90deg, transparent, #ffffff, #93c5fd, transparent);
+    }
+    @keyframes barGlide {
+      0% { left: -75px; }
+      100% { left: 215px; }
+    }
+
+    .splash-status {
+      font-size: 12.5px;
+      color: var(--text-sec);
+    }
+    .splash-card.theme-blue .splash-status { color: #dbeafe; }
+
+    .splash-version {
+      position: absolute;
+      bottom: 16px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      z-index: 2;
+      transition: opacity 0.55s ease;
+    }
+    .splash-card.theme-blue .splash-version { color: rgba(255, 255, 255, 0.7); }
+    .splash-card.finishing .splash-version { opacity: 0; }
+
+    .toast {
+      position: absolute;
+      right: 24px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 40;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+
+
+<div class="win11-window"><div class="splash-overlay" id="splashOverlay">
+<div class="splash-card" id="splashCard">
+<div class="splash-waves">
+<svg viewBox="0 0 1960 644" preserveAspectRatio="none">
+              <path id="wavePath1" d="M0,285 C245,220 490,350 735,285 C980,220 1225,350 1470,285 C1715,220 1960,350 1960,285" fill="none" stroke="rgba(59,130,246,0.22)" stroke-width="2.5"/>
+              <path id="wavePath2" d="M0,315 C260,375 520,245 780,305 C1040,365 1300,245 1560,305 C1760,350 1860,290 1960,315" fill="none" stroke="rgba(147,197,253,0.42)" stroke-width="2"/>
+            </svg>
+</div>
+<div class="splash-center-group">
+<div class="splash-logo-wrap">
+<svg width="84" height="84" viewBox="0 0 64 64">
+                <defs>
+                  <linearGradient id="logoGradLg" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#2563eb"/>
+                    <stop offset="100%" stop-color="#1e40af"/>
+                  </linearGradient>
+                </defs>
+                <rect x="0" y="0" width="64" height="64" rx="15" fill="url(#logoGradLg)"/>
+                <path d="M32 16v20m0 0l-8-8m8 8l8-8" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <path d="M20 45h24" stroke="#93c5fd" stroke-width="4.5" stroke-linecap="round"/>
+              </svg>
+</div>
+<div class="splash-title">CapturaURL</div>
+</div>
+<div class="splash-loader-group">
+<div class="splash-bar"><div class="splash-bar-pill"></div></div>
+<div class="splash-status">Iniciando...</div>
+</div>
+<div class="splash-version">v1.0</div>
+</div>
+</div>
+
+<div class="titlebar">
+<div class="titlebar-left">
+<svg width="16" height="16" viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="logoGradSm" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#1d4ed8"/>
+              <stop offset="100%" stop-color="#1e40af"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#logoGradSm)"/>
+          <path d="M32 16v20m0 0l-8-8m8 8l8-8" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <path d="M20 44h24" stroke="#93c5fd" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+<span>CapturaURL</span>
+</div>
+<div class="titlebar-controls">
+<button class="titlebar-btn" title="Minimizar">—</button>
+<button class="titlebar-btn" title="Maximizar">□</button>
+<button class="titlebar-btn close" title="Fechar">✕</button>
+</div>
+</div>
+<div class="app-body">
+
+
+
+<aside class="sidebar">
+<div class="brand">
+<svg width="30" height="30" viewBox="0 0 64 64">
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#logoGradSm)"/>
+            <path d="M32 16v20m0 0l-8-8m8 8l8-8" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <path d="M20 44h24" stroke="#93c5fd" stroke-width="4.5" stroke-linecap="round"/>
+          </svg>
+<span class="brand-name">CapturaURL</span>
+</div>
+<nav class="nav-list">
+<button class="nav-item active" data-screen="video">
+<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar vídeo
+          </button>
+<button class="nav-item" data-screen="perfil">
+<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" stroke-linecap="round"/></svg>
+            Baixar perfil
+          </button>
+<button class="nav-item" data-screen="fila">
+<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" stroke-linecap="round"/></svg>
+            Fila
+            <span class="nav-badge" id="queueBadge"></span>
+</button>
+<button class="nav-item" data-screen="historico">
+<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>
+            Histórico
+          </button>
+</nav>
+<div class="sidebar-footer">
+<button class="nav-item" data-screen="config">
+<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+            Configurações
+            <span class="dirty-dot" id="sidebarDirtyDot" title="Alterações não salvas"></span>
+</button>
+</div>
+</aside>
+
+<main class="main-area">
+
+<section class="screen active" id="screen-video">
+<div class="page-header">
+<h1 class="page-title">Baixar vídeo</h1>
+</div>
+<div class="card">
+<div>
+<label class="field-label">Link do vídeo</label>
+<div class="input-row">
+<input class="input" id="videoUrlInput" placeholder="Cole o link do vídeo ou áudio"/>
+<button class="btn btn-secondary">Verificar</button>
+</div>
+</div>
+</div>
+<div class="card" style="flex:1; gap:11px;">
+<div class="media-preview" style="padding-bottom:10px;">
+<div class="thumb-box">
+
+<span class="thumb-duration"></span>
+</div>
+<div class="media-meta">
+<div class="media-title"></div>
+<div class="media-source"></div>
+<button class="details-toggle" id="detailsToggleBtn"><span class="details-arrow">▾</span> Ver descrição e metadados</button>
+<div class="details-box" id="videoDetails"></div>
+</div>
+</div>
+<div class="grid-2">
+<div>
+<label class="field-label">Nome do arquivo</label>
+<input class="input" id="videoFilename"/>
+</div>
+<div>
+<label class="field-label">Metadados e privacidade</label>
+<select class="select" id="privacyLevelSelect">
+<option value="clean">Apagar metadados editáveis</option>
+<option value="shuffle">Embaralhar dados (aleatórios)</option>
+<option value="strip">Remover apenas rastreio e origem</option>
+<option value="keep">Manter metadados originais</option>
+</select>
+</div>
+</div>
+<div id="privacyHint" style="font-size:12px; color:var(--text-sec); margin-top:-6px;"></div>
+<div class="grid-2">
+<div class="custom-select-wrap">
+<label class="field-label">Formato</label>
+<button class="input" style="text-align:left; display:flex; align-items:center; justify-content:space-between; cursor:pointer;">
+<span id="selectedFormatLabel">Vídeo MP4</span>
+<span style="color:var(--text-sec);">▾</span>
+</button>
+<div class="custom-select-menu" id="formatMenu">
+<div class="custom-option selected" data-fmt="mp4"><span>Vídeo MP4</span><span>✓</span></div>
+<div class="custom-option" data-fmt="mp3"><span>Áudio MP3</span><span></span></div>
+<div class="custom-option" data-fmt="m4a"><span>Áudio M4A</span><span></span></div>
+</div>
+</div>
+<div>
+<label class="field-label">Qualidade</label>
+<select class="select" id="qualitySelect">
+<option>1080p</option>
+<option>720p</option>
+<option>Melhor disponível</option>
+</select>
+</div>
+</div>
+<div>
+<label class="field-label">Salvar em</label>
+<div class="input-row">
+<input class="input" id="videoDest"/>
+<button class="btn btn-secondary">📁 Escolher</button>
+</div>
+</div>
+<div class="footer-actions">
+<button class="btn btn-secondary">Adicionar à fila</button>
+<button class="btn btn-primary">Baixar agora</button>
+</div>
+</div>
+</section>
+
+<section class="screen" id="screen-perfil">
+<div class="page-header">
+<h1 class="page-title">Baixar perfil</h1>
+
+</div>
+<div class="card">
+<div class="input-row">
+<input class="input" id="profileUrl" placeholder="Cole o link do perfil, canal ou feed RSS"/>
+<button class="btn btn-secondary">Verificar</button>
+</div>
+</div>
+<div class="card" style="flex:1;">
+<div class="profile-header">
+<div class="profile-info">
+<div class="avatar"></div>
+<div>
+<div style="font-size:15px; font-weight:700;"></div>
+<div style="font-size:12.5px; color:var(--text-sec);"></div>
+</div>
+</div>
+<div class="segmented">
+<button class="seg-btn">Vídeos</button>
+<button class="seg-btn">Posts</button>
+<button class="seg-btn active">Destaques</button>
+</div>
+</div>
+
+<div id="highlightsSection">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+<span class="field-label" id="groupLabel" style="margin:0;">Coleções de destaques</span>
+<span id="highlightsCount" style="font-size:13px; color:var(--primary); font-weight:600;"></span>
+</div>
+<div class="highlights-grid"></div>
+</div>
+
+<div class="unavailable-box" id="unavailableBox"></div><div class="filters">
+<label>Qualidade<select class="select" id="pq"></select></label>
+<label>Limite<input class="input" id="limit" min="1" placeholder="Todos" type="number"/></label>
+<label>De<input class="input" id="since" type="date"/></label>
+<label>Até<input class="input" id="until" type="date"/></label>
+<label>Ordem<select class="select" id="order"><option>Recentes</option><option>Antigos</option></select></label>
+</div>
+<div class="grid-2">
+<div>
+<label class="field-label">Conteúdo</label>
+<select class="select" id="content">
+<option>Fotos e vídeos</option>
+<option>Só fotos</option>
+<option>Só vídeos</option>
+</select>
+</div>
+<div>
+<label class="field-label">Pasta de destino</label>
+<div class="input-row">
+<input class="input" id="profileDest"/>
+<button class="btn btn-secondary">Escolher</button>
+</div>
+</div>
+</div>
+<div class="footer-actions"><select aria-label="Privacidade do perfil" class="select" id="pp"></select>
+<button class="btn btn-primary" id="profileAddQueueBtn">Adicionar à fila</button>
+</div>
+</div>
+</section>
+
+<section class="screen" id="screen-fila">
+<div class="page-header">
+<h1 class="page-title">Fila de downloads</h1>
+<span id="queueCountLabel" style="font-size:13px; color:var(--text-sec); font-weight:600;"></span>
+</div>
+<div class="card" id="queueList"></div>
+</section>
+
+<section class="screen" id="screen-historico">
+<div class="page-header">
+<h1 class="page-title">Histórico</h1>
+</div>
+<div class="input-row">
+<input class="input" id="historySearch" placeholder="Buscar por título ou autor..."/>
+<select class="select" id="historyFilter" style="width:190px;">
+<option value="all">Todos os tipos</option>
+<option value="video">Vídeo</option>
+<option value="audio">Áudio</option>
+<option value="foto">Foto</option>
+</select>
+</div>
+<div class="card" id="records" style="gap:10px;"></div>
+</section>
+
+<section class="screen" id="screen-config">
+<div class="page-header">
+<h1 class="page-title">Configurações</h1>
+</div>
+<div class="tabs">
+<button class="tab-btn">Geral</button>
+<button class="tab-btn active">Downloads</button>
+<button class="tab-btn">Fontes e sites</button>
+<button class="tab-btn">Avançado</button>
+</div>
+<div class="card">
+<div id="tab-geral" style="display:none; flex-direction:column; gap:6px;">
+<div class="setting-row">
+<div>
+<div class="setting-label">Tema da tela de abertura</div>
+<div class="setting-desc">Escolha entre o estilo claro ou azul profundo com ondas Fluent</div>
+</div>
+<select class="select" id="theme" style="width:220px;">
+<option value="light">Claro (Branco e azul)</option>
+<option value="blue">Azul profundo</option>
+</select>
+</div>
+<div class="setting-row">
+<div>
+<div class="setting-label">Animações e efeitos (Motion)</div>
+<div class="setting-desc">Transições suaves ao trocar de tela, abrir menus e selecionar itens</div>
+</div>
+<button class="switch on" id="motion"></button>
+</div>
+<div class="setting-row">
+<div>
+<div class="setting-label">Idioma da interface</div>
+<div class="setting-desc">Idioma padrão dos menus e mensagens</div>
+</div>
+<select class="select" id="lang" style="width:220px;"><option>Português (Brasil)</option></select>
+</div>
+</div>
+<div id="tab-downloads" style="display:flex; flex-direction:column; gap:4px;">
+<div class="setting-row">
+<div class="setting-label">Pasta padrão</div>
+<div class="input-row" style="width:340px;">
+<input class="input" id="dest"/>
+<button class="btn btn-secondary" id="browse">Alterar</button>
+</div>
+</div>
+<div class="setting-row">
+<div class="setting-label">Formato padrão</div>
+<select class="select" id="fmt" style="width:220px;"><option>Vídeo MP4</option><option>Áudio MP3</option><option>Áudio M4A</option></select>
+</div>
+<div class="setting-row">
+<div class="setting-label">Qualidade padrão</div>
+<select class="select" id="quality" style="width:220px;"><option>Melhor disponível</option><option>1080p</option><option>720p</option></select>
+</div>
+<div class="setting-row">
+<div class="setting-label">Privacidade de metadados padrão</div>
+<select class="select" id="privacy" style="width:240px;">
+<option>Apagar metadados editáveis</option>
+<option>Embaralhar dados (aleatórios)</option>
+<option>Remover rastreio e origem</option>
+<option>Manter originais</option>
+</select>
+</div>
+<div class="setting-row">
+<div class="setting-label">Downloads simultâneos</div>
+<input class="input" id="parallel" max="5" min="1" style="width:90px;" type="number"/>
+</div>
+<div class="setting-row">
+<div class="setting-label">Arquivo existente</div>
+<select class="select" id="collision" style="width:220px;"><option>Criar cópia numerada</option><option>Sobrescrever</option><option>Ignorar</option></select>
+</div>
+<div class="setting-row">
+<div class="setting-label">Organizar por autor</div>
+<button class="switch on" id="organize"></button>
+</div>
+<div class="setting-row">
+<div class="setting-label">Abrir pasta ao concluir</div>
+<button class="switch" id="reveal"></button>
+</div>
+</div>
+<div id="tab-fontes" style="display:none; flex-direction:column; gap:10px;">
+<div class="setting-row" style="padding-top:0;">
+<div>
+<div class="setting-label">Adicionar site ou domínio compatível</div>
+<div class="setting-desc">Inclua domínios extras reconhecidos pelo motor (yt-dlp, gallery-dl ou link direto)</div>
+</div>
+</div>
+<div class="input-row">
+<input class="input" id="newSiteInput" placeholder="Ex.: vimeo.com ou midia.exemplo.org"/>
+<button class="btn btn-primary">+ Adicionar site</button>
+</div>
+<input class="input" id="siteSearch" type="search" placeholder="Buscar por lista, site ou domínio" aria-label="Buscar fontes"/>
+<div id="customSitesList" style="display:flex; flex-direction:column; gap:4px; margin-top:4px;"></div>
+</div>
+<div id="tab-avancado" style="display:none; flex-direction:column; gap:6px;"></div>
+
+</div><div class="footer-actions" style="justify-content:space-between;">
+<button class="btn btn-ghost">Restaurar padrões</button>
+<div style="display:flex; gap:10px;">
+<button hidden id="cancelSettings" class="btn btn-secondary">Cancelar</button>
+<button hidden id="saveSettings" class="btn btn-primary">Salvar alterações</button>
+</div>
+</div>
+</section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+</div>
+
+</body>
+</html>

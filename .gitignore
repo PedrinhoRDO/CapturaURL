@@ -1,0 +1,9 @@
+.venv/
+.build/
+work/
+dados/
+downloads/
+__pycache__/
+*.pyc
+.ruff_cache/
+.protected-dir
