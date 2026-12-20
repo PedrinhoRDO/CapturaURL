@@ -1,55 +1,65 @@
 # CapturaURL
 
-Aplicativo para Windows x64 que baixa mídia autorizada e converte para MP4, MP3 ou M4A. A interface e a linha de comando usam Python, Qt WebEngine, yt-dlp, gallery-dl, FFmpeg e FFprobe.
+Salve vídeos em **MP4** ou extraia o áudio em **MP3** ou **M4A** no Windows. Escolha a qualidade, a pasta de destino e quais metadados manter em cada arquivo.
 
-## Instalar
+**[Baixar o instalador para Windows x64](https://github.com/PedrinhoRDO/CapturaURL/releases/latest/download/CapturaURL-Setup.exe)** · [Ver versões e novidades](https://github.com/PedrinhoRDO/CapturaURL/releases)
 
-Baixe [CapturaURL-Setup.exe](https://github.com/PedrinhoRDO/CapturaURL/releases/latest/download/CapturaURL-Setup.exe). Execute o arquivo e mantenha a conexão com a internet. O instalador inclui Python e baixa as dependências de versões fixas, verificadas por SHA-256. Reserve cerca de 4 GB livres durante a instalação. Não exige administrador. O executável não possui assinatura Authenticode.
+## Instalação
 
-Procure **CapturaURL** no menu Iniciar. Para remover, use Aplicativos instalados no Windows. O aplicativo grava preferências e histórico em `%LOCALAPPDATA%\CapturaURL\dados` e sugere a pasta Downloads do usuário. A desinstalação preserva esses dados e a mídia.
+1. Reserve cerca de **4 GB livres** e mantenha a conexão com a internet durante a instalação.
+2. Execute `CapturaURL-Setup.exe`. O instalador inclui Python e baixa os componentes necessários. Você pode instalar sem privilégios de administrador.
+3. Abra o menu **Iniciar**, procure **CapturaURL** e abra o aplicativo.
 
-## Usar
+> O instalador ainda não possui assinatura digital Authenticode. Baixe-o pela página oficial de versões. O arquivo `SHA256.txt` está disponível na mesma página para conferir a integridade do download.
 
-Cole uma URL pública em Baixar vídeo, verifique os dados, escolha nome, pasta, formato e privacidade. Baixar agora prioriza o item na fila. As fontes opcionais ficam em Configurações → Fontes e sites. Um cadastro de domínio não cria um extrator. Suporte e acesso variam por fonte. Alguns extratores precisam do Node.js no PATH.
+## Seu primeiro download
 
-Os modos de privacidade alteram tags editáveis. Não garantem anonimato. Arquivos ainda podem conter informações técnicas e o histórico local registra nomes e caminhos. A opção Sobrescrever substitui o destino após validação. Ao fechar durante uma transferência, confirme a interrupção e verifique novamente o link para recomeçar.
+1. Em **Baixar vídeo**, cole um link público de mídia que você tem autorização para baixar e clique em **Verificar**.
+2. Confira o título e o autor. Ajuste o nome do arquivo e a pasta de destino.
+3. Escolha o formato, a qualidade e o modo de privacidade.
+4. Clique em **Baixar agora** para dar prioridade ao item ou em **Adicionar à fila** para colocá-lo no fim da lista. A transferência começa assim que houver uma vaga.
 
-## Terminal e agentes
+| Para salvar | Formato | Qualidade disponível |
+|---|---|---|
+| Vídeo | MP4 | Melhor disponível, 1080p, 720p, 480p ou 360p |
+| Áudio | MP3 ou M4A | 128, 192 ou 320 kbps |
 
-Abra um terminal novo. Caso o terminal ainda não tenha recebido o PATH, execute `& "$env:LOCALAPPDATA\Programs\CapturaURL\bin\capturaurl.exe" schema` no PowerShell.
+A resolução depende da mídia original. Por padrão, se o nome já existir, o aplicativo cria uma cópia numerada.
 
-```powershell
-capturaurl schema
-capturaurl doctor
-capturaurl inspect --url "https://example.org/video.mp4"
-capturaurl fetch --url "https://example.org/video.mp4" --formato mp3 --qualidade 192 --privacidade clean
-```
+## Organize seus downloads
 
-Os endereços acima são ilustrativos. Leia uma linha JSON UTF-8 por evento e confira o código de saída. Zero indica sucesso e 2 indica erro tratado. Para agentes, prefira `fetch`, com destino absoluto, sem sobrescrita e com as fontes configuradas na janela. Opções de privacidade disponíveis são clean, shuffle, strip e keep. Para vídeo use best, 1080p, 720p, 480p ou 360p. Para áudio use 128, 192 ou 320. A CLI clássica conserva download, inspect-profile e download-profile com opções próprias. Não forneça credenciais nem links privados a agentes. Saídas de inspeção e logs da CLI clássica podem conter a URL informada.
+- **Baixar perfil** permite selecionar vídeos, posts ou destaques quando a fonte oferece esses conteúdos. Use os filtros de data, quantidade e tipo de mídia para limitar a seleção.
+- **Fila** mostra o progresso das transferências. Você pode cancelar uma tarefa, remover um item pendente ou repetir um download que falhou.
+- **Histórico** permite buscar por título ou autor, abrir a pasta e localizar um arquivo que mudou de lugar.
 
-## Compilar e testar
+## Fontes e privacidade
 
-Com Python 3.13 x64, PowerShell e Inno Setup 6 no Windows, execute na raiz do repositório.
+YouTube, Instagram, TikTok, Vimeo e Loom vêm ativados por padrão. Para habilitar outras fontes, abra **Configurações → Fontes e sites**, pesquise pelo nome ou domínio, ative a opção desejada e clique em **Salvar alterações**. Os botões **Salvar alterações** e **Cancelar** aparecem apenas quando há mudanças pendentes.
 
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-deps --require-hashes -r packaging/windows.lock
-New-Item -ItemType Directory -Force work
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe tests/window.py
-$env:QT_SCALE_FACTOR='1.25'
-.\.venv\Scripts\python.exe tests/scale.py
-Remove-Item Env:QT_SCALE_FACTOR
-.\.venv\Scripts\python.exe baixador/desktop.py
-.\packaging\build.ps1
-```
+A disponibilidade varia conforme o site e as permissões de acesso. Cadastrar um domínio por si só não garante que o aplicativo consiga extrair a mídia.
 
-A automação abre janelas, usa mídia gerada localmente e serve apenas em loopback. O teste de pasta sem permissão modifica temporariamente a ACL de uma pasta descartável. A saída do build fica em work/release.
+Os quatro modos de privacidade permitem apagar metadados editáveis, substituí-los por valores aleatórios, manter apenas o título básico ou preservar os dados compatíveis com o formato. Esses modos não garantem anonimato. O histórico local registra nomes e caminhos dos arquivos.
 
-## Publicar uma atualização
+## Dúvidas frequentes
 
-Após revisar e testar as mudanças na branch main, incremente baixador/VERSION no formato X.Y.Z e envie uma tag vX.Y.Z correspondente. A automação de publicação compila o instalador e cria a versão estável. A janela instalada consulta a API pública do GitHub na abertura e oferece a mesma consulta em Configurações → Avançado. A instalação só começa com confirmação e fila vazia. A origem do instalador e seu SHA-256 são conferidos contra os metadados da release. Essa verificação depende da integridade da conta e do GitHub.
+### Como atualizo o aplicativo?
+
+A versão instalada procura atualizações ao iniciar. Para consultar manualmente, abra **Configurações → Avançado → Verificar atualizações**. Antes de confirmar a instalação, esvazie a fila e salve ou cancele as alterações pendentes.
+
+### O que faço se um download falhar?
+
+Confira se o link está acessível e se a fonte está ativada. Em **Configurações → Avançado**, verifique o estado dos componentes. Se você fechou o aplicativo durante uma transferência, verifique o link novamente para recomeçar.
+
+### Onde ficam meus dados?
+
+O destino sugerido é `Downloads\CapturaURL`. As preferências e o histórico ficam em `%LOCALAPPDATA%\CapturaURL\dados`. A remoção por **Aplicativos instalados** do Windows preserva esses dados e os arquivos baixados.
+
+## Ajuda e contribuição
+
+[Relatar um problema](https://github.com/PedrinhoRDO/CapturaURL/issues) · [Usar pelo terminal](CONTRIBUTING.md#terminal-e-automação) · [Contribuir com o projeto](CONTRIBUTING.md)
+
+Ao relatar um problema, informe a versão do CapturaURL e os passos para reproduzi-lo. Oculte dados pessoais, caminhos de arquivos e links privados nas capturas.
 
 ## Licença
 
-Código do CapturaURL sob GPL-3.0-or-later. O Python incorporado mantém a licença da Python Software Foundation. Pacotes de terceiros são obtidos separadamente pelo instalador e mantêm suas próprias licenças.
+O CapturaURL é software livre sob a [GPL-3.0 ou posterior](LICENSE). O Python incorporado e os demais componentes mantêm suas respectivas licenças.
