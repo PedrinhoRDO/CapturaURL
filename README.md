@@ -6,7 +6,9 @@
 
 Salve vídeos em **MP4** ou extraia o áudio em **MP3** ou **M4A** no Windows. Escolha a qualidade, a pasta de destino e quais metadados manter em cada arquivo.
 
-**[Baixar o instalador para Windows x64](https://github.com/PedrinhoRDO/CapturaURL/releases/latest/download/CapturaURL-Setup.exe)** · [Ver versões e novidades](https://github.com/PedrinhoRDO/CapturaURL/releases)
+**[Baixar o instalador para Windows x64](https://github.com/PedrinhoRDO/CapturaURL/releases/latest/download/CapturaURL-Setup.exe)** · [Instalar pelo PowerShell](#instalar-pelo-powershell) · [Ver versões e novidades](https://github.com/PedrinhoRDO/CapturaURL/releases)
+
+O [código do aplicativo](baixador/), os [arquivos de instalação](packaging/) e os [testes](tests/) são públicos. Para conferir o código de uma versão específica, abra a publicação correspondente e baixe **Source code (zip)**. Para instalar o aplicativo pronto, escolha **CapturaURL-Setup.exe**.
 
 ## Conheça o aplicativo
 
@@ -29,6 +31,35 @@ Confira a prévia da mídia e escolha o formato, a qualidade e a pasta antes de 
 3. Abra o menu **Iniciar**, procure **CapturaURL** e abra o aplicativo.
 
 > O instalador ainda não possui assinatura digital Authenticode. Baixe-o pela página oficial de versões. O arquivo `SHA256.txt` está disponível na mesma página para conferir a integridade do download.
+
+### Instalar pelo PowerShell
+
+Feche o CapturaURL, abra o PowerShell como usuário comum, cole o bloco inteiro e pressione Enter. O comando baixa a última versão estável, compara o SHA-256 com o valor publicado pelo GitHub e abre o assistente de instalação. Siga as instruções na tela.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $repo = 'PedrinhoRDO/CapturaURL'
+    $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest"
+    $tag = $release.tag_name
+    $nome = 'CapturaURL-Setup.exe'
+    $url = "https://github.com/$repo/releases/download/$tag/$nome"
+    $item = @($release.assets | Where-Object browser_download_url -eq $url)
+    if ($tag -notmatch '^v\d+\.\d+\.\d+$' -or $item.Count -ne 1 -or
+        $item[0].digest -notmatch '^sha256:[a-f0-9]{64}$') {
+        throw 'Versão ou verificação do instalador indisponível.'
+    }
+    $pasta = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+    $exe = Join-Path $pasta.FullName $nome
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $exe
+    if ("sha256:$((Get-FileHash $exe -Algorithm SHA256).Hash)" -ne $item[0].digest) {
+        throw 'SHA-256 divergente. Instalação interrompida.'
+    }
+    Start-Process -FilePath $exe -Wait
+}
+```
+
+Essa conferência detecta diferenças entre o arquivo e a publicação. Ela depende da integridade da conta do projeto e do GitHub. Depois de instalar, abra **um novo PowerShell** e execute `capturaurl doctor` para conferir a versão e os componentes.
 
 ## Seu primeiro download
 
