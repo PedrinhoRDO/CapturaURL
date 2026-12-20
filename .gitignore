@@ -7,3 +7,11 @@ __pycache__/
 *.pyc
 .ruff_cache/
 .protected-dir
+/local/
+/HISTORICO_IA.md
+.env
+.env.*
+cookies.txt
+*.cookies.txt
+*.pfx
+*.key

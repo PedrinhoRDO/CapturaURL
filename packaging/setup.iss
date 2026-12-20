@@ -20,16 +20,26 @@ VersionInfoVersion={#Version}
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 [Files]
-Source: "..\work\release\embed\*"; DestDir: "{tmp}\py"; Flags: dontcopy
-Source: "..\work\release\pip-25.3-py3-none-any.whl"; DestDir: "{tmp}\py"; DestName: "pip.whl"; Flags: dontcopy
+Source: "..\work\release\embed-3.13.17\*"; DestDir: "{tmp}\py"; Flags: dontcopy
+Source: "..\work\release\pip-26.3.1-py3-none-any.whl"; DestDir: "{tmp}\py"; DestName: "pip.whl"; Flags: dontcopy
 Source: "windows.lock"; DestDir: "{tmp}\py"; Flags: dontcopy
-Source: "..\work\release\embed\*"; DestDir: "{app}\runtime"; Flags: ignoreversion
+Source: "..\work\release\embed-3.13.17\*"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{tmp}\libs\*"; DestDir: "{app}\runtime\libs"; Excludes: "\bin\*,\Scripts\*,__pycache__\*,*.pyc,\PySide6\qml\*,\PySide6\examples\*"; Flags: external recursesubdirs ignoreversion
 Source: "..\work\release\winexe.exe"; DestDir: "{app}"; DestName: "CapturaURL.exe"; Flags: ignoreversion
 Source: "..\work\release\exe.exe"; DestDir: "{app}\bin"; DestName: "capturaurl.exe"; Flags: ignoreversion
 Source: "..\work\release\exe.exe"; DestDir: "{app}\runtime\tools"; DestName: "yt-dlp.exe"; Flags: ignoreversion
 Source: "..\work\release\exe.exe"; DestDir: "{app}\runtime\tools"; DestName: "gallery-dl.exe"; Flags: ignoreversion
-Source: "..\baixador\*"; DestDir: "{app}\baixador"; Excludes: "gui.py"; Flags: ignoreversion
+Source: "..\baixador\VERSION"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\app.css"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\app.html"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\app.js"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\cli.py"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\core.py"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\desktop.py"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\logo.ico"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\logo.svg"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\media.py"; DestDir: "{app}\baixador"; Flags: ignoreversion
+Source: "..\baixador\updates.py"; DestDir: "{app}\baixador"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"
 [Icons]
 Name: "{userprograms}\CapturaURL"; Filename: "{app}\CapturaURL.exe"; IconFilename: "{app}\baixador\logo.ico"; AppUserModelID: "CapturaURL.Open.Windows"
