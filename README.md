@@ -1,8 +1,24 @@
-# CapturaURL
+<p align="center">
+  <img src="baixador/logo.svg" alt="Logo do CapturaURL" width="92" height="92">
+</p>
+
+<h1 align="center">CapturaURL</h1>
 
 Salve vídeos em **MP4** ou extraia o áudio em **MP3** ou **M4A** no Windows. Escolha a qualidade, a pasta de destino e quais metadados manter em cada arquivo.
 
 **[Baixar o instalador para Windows x64](https://github.com/PedrinhoRDO/CapturaURL/releases/latest/download/CapturaURL-Setup.exe)** · [Ver versões e novidades](https://github.com/PedrinhoRDO/CapturaURL/releases)
+
+## Conheça o aplicativo
+
+Confira a prévia da mídia e escolha o formato, a qualidade e a pasta antes de baixar.
+
+![Tela de download com prévia de um vídeo sobre fractais e as opções de privacidade](docs/images/video.png)
+
+| Seleção de coleções | Histórico de downloads | Preferências |
+|:---:|:---:|:---:|
+| [![Perfil com filtros de conteúdo e datas](docs/images/perfil.png)](docs/images/perfil.png) | [![Histórico com arquivos em MP4, MP3 e M4A](docs/images/historico.png)](docs/images/historico.png) | [![Configurações do tema e das animações](docs/images/preferencias.png)](docs/images/preferencias.png) |
+
+*Clique nas miniaturas para ampliar. As capturas mostram o aplicativo em execução com mídia e dados de demonstração.*
 
 ## Instalação
 

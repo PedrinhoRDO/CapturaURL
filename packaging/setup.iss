@@ -32,7 +32,7 @@ Source: "..\work\release\exe.exe"; DestDir: "{app}\runtime\tools"; DestName: "ga
 Source: "..\baixador\*"; DestDir: "{app}\baixador"; Excludes: "gui.py"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"
 [Icons]
-Name: "{userprograms}\CapturaURL"; Filename: "{app}\CapturaURL.exe"; AppUserModelID: "CapturaURL.Open.Windows"
+Name: "{userprograms}\CapturaURL"; Filename: "{app}\CapturaURL.exe"; IconFilename: "{app}\baixador\logo.ico"; AppUserModelID: "CapturaURL.Open.Windows"
 [Run]
 Filename: "{app}\CapturaURL.exe"; Description: "Abrir CapturaURL"; Flags: nowait postinstall skipifsilent
 [Code]
@@ -83,4 +83,3 @@ procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
   if Step=usUninstall then ChangePath(False);
 end;
-

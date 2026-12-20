@@ -493,6 +493,38 @@ class LocalPage(QWebEnginePage):
         return None
 
 
+def apply_taskbar_icon(view):
+    """Keep the native top-level icon independent of WebEngine's page icon."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.windll.user32
+    load = user.LoadImageW
+    load.argtypes = [
+        wintypes.HINSTANCE,
+        wintypes.LPCWSTR,
+        wintypes.UINT,
+        ctypes.c_int,
+        ctypes.c_int,
+        wintypes.UINT,
+    ]
+    load.restype = wintypes.HICON
+    send = user.SendMessageW
+    send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    send.restype = ctypes.c_ssize_t
+    hwnd = int(view.winId())
+    for slot, metric in ((0, 49), (1, 11)):
+        size = user.GetSystemMetrics(metric)
+        icon = load(None, str(HERE / "logo.ico"), 1, size, size, 0x10)
+        if icon:
+            send(hwnd, 0x80, slot, icon)
+            view.destroyed.connect(
+                lambda *_, handle=icon: user.DestroyIcon(wintypes.HICON(handle))
+            )
+
+
 class Window(QWebEngineView):
     def __init__(self, data):
         super().__init__()
@@ -571,22 +603,27 @@ class Window(QWebEngineView):
 
 
 def main():
-    if os.environ.get("CAPTURAURL_INSTALLED"):
+    if sys.platform == "win32":
         import ctypes
 
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
             "CapturaURL.Open.Windows"
+            if os.environ.get("CAPTURAURL_INSTALLED")
+            else "CapturaURL.Development"
         )
-        ctypes.windll.kernel32.CreateMutexW(
-            None, False, "CapturaURL.Open.Windows.Running"
-        )
+        if os.environ.get("CAPTURAURL_INSTALLED"):
+            ctypes.windll.kernel32.CreateMutexW(
+                None, False, "CapturaURL.Open.Windows.Running"
+            )
     app = QApplication(sys.argv)
+    app.setApplicationName("CapturaURL")
+    app.setWindowIcon(QIcon(str(HERE / "logo.ico")))
     data = (
         Path(os.environ["LOCALAPPDATA"]) / "CapturaURL" / "dados"
         if os.environ.get("CAPTURAURL_INSTALLED")
         else ROOT / "dados"
     )
-    data.mkdir(parents=True,exist_ok=True)
+    data.mkdir(parents=True, exist_ok=True)
     lock = QLockFile(str(data / "janela.lock"))
     if not lock.tryLock(0):
         QMessageBox.information(None, "CapturaURL", "Esta versão já está aberta.")
@@ -601,10 +638,10 @@ def main():
             + type(exc).__name__,
         )
         return 1
+    view.loadFinished.connect(lambda ok: apply_taskbar_icon(view))
     view.showMaximized()
     return app.exec()
 
 
 if __name__ == "__main__":
     sys.exit(main())
-
