@@ -21,8 +21,9 @@ jobs:
           python-version: '3.13'
       - name: Conferir dependências com SHA-256
         run: |
-          python -m pip install --only-binary=:all: --no-deps --require-hashes -r packaging/requirements.txt
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --only-binary=:all: --no-deps --require-hashes -r packaging/requirements.txt
       - name: Testar aplicativo
-        run: python -X utf8 -m unittest discover -s tests -v
+        run: .\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
       - name: Conferir compilação do instalador
         run: ./packaging/build.ps1
