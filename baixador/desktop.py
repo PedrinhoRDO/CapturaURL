@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from core import INSTAGRAM_PROFILE_HOSTS
 from media import (
     AUDIO,
     DIRECT_EXTS,
@@ -389,11 +390,7 @@ class Bridge(QObject):
 
         try:
             u = urlsplit(url)
-            full = u.hostname in (
-                "www.instagram.com",
-                "instagram.com",
-                "m.instagram.com",
-            ) and not u.path.strip("/").startswith("stories/")
+            full = u.hostname in INSTAGRAM_PROFILE_HOSTS and not u.path.strip("/").startswith("stories/")
         except ValueError:
             full = False
 
