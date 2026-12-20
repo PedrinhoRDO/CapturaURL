@@ -1002,11 +1002,11 @@
 <nav class="nav-list">
 <button class="nav-item active" data-screen="video">
 <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Baixar vídeo
+            Vídeos e posts
           </button>
 <button class="nav-item" data-screen="perfil">
 <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" stroke-linecap="round"/></svg>
-            Baixar perfil
+            Perfil
           </button>
 <button class="nav-item" data-screen="fila">
 <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10" stroke-linecap="round"/></svg>
@@ -1031,7 +1031,7 @@
 
 <section class="screen active" id="screen-video">
 <div class="page-header">
-<h1 class="page-title">Baixar vídeo</h1>
+<h1 class="page-title">Vídeos e posts</h1>
 </div>
 <div class="card">
 <div>
@@ -1063,8 +1063,8 @@
 <div>
 <label class="field-label">Metadados e privacidade</label>
 <select class="select" id="privacyLevelSelect">
-<option value="clean">Apagar metadados editáveis</option>
-<option value="shuffle">Embaralhar dados (aleatórios)</option>
+<option value="clean">Apagar metadados</option>
+<option value="shuffle">Metadados aleatórios</option>
 <option value="strip">Remover apenas rastreio e origem</option>
 <option value="keep">Manter metadados originais</option>
 </select>
@@ -1109,17 +1109,28 @@
 
 <section class="screen" id="screen-perfil">
 <div class="page-header">
-<h1 class="page-title">Baixar perfil</h1>
+<h1 class="page-title">Perfil</h1>
 
 </div>
 <div class="card">
 <div class="input-row">
-<input class="input" id="profileUrl" placeholder="Cole o link do perfil, canal ou feed RSS"/>
+<input class="input" id="profileUrl" placeholder="Cole o link do perfil, canal, story ou feed RSS"/>
 <button class="btn btn-secondary">Verificar</button>
+<button class="btn btn-secondary" id="cancelProfile" hidden>Cancelar</button>
 </div>
 </div>
 <div class="card" style="flex:1;">
-<div class="profile-header">
+<div id="igAccess" hidden style="margin-bottom:12px">
+<label class="field-label" for="igSession">Acesso ao Instagram</label>
+<select class="select" id="igSession" aria-describedby="igHint">
+<option value="">Público</option>
+<option value="firefox">Sessão do Firefox</option>
+<option value="chrome">Sessão do Chrome</option>
+<option value="edge">Sessão do Edge</option>
+</select>
+<div id="igHint" style="font-size:12px;color:var(--text-sec);margin-top:5px">Para stories, selecione um navegador conectado ao Instagram. Salve o navegador padrão em Configurações → Geral.</div>
+</div>
+<div class="profile-header" style="flex-wrap:wrap">
 <div class="profile-info">
 <div class="avatar"></div>
 <div>
@@ -1128,9 +1139,9 @@
 </div>
 </div>
 <div class="segmented">
-<button class="seg-btn">Vídeos</button>
 <button class="seg-btn">Posts</button>
-<button class="seg-btn active">Destaques</button>
+<button class="seg-btn">Destaques</button>
+<button class="seg-btn" id="storiesTab" hidden>Stories</button>
 </div>
 </div>
 
@@ -1140,6 +1151,8 @@
 <span id="highlightsCount" style="font-size:13px; color:var(--primary); font-weight:600;"></span>
 </div>
 <div class="highlights-grid"></div>
+<div class="pick-tools"><button class="btn btn-secondary btn-sm" id="pick">Selecionar por capa</button>
+<button class="btn btn-ghost btn-sm" id="clearPick" hidden>Usar todos os filtrados</button></div>
 </div>
 
 <div class="unavailable-box" id="unavailableBox"></div><div class="filters">
@@ -1227,6 +1240,16 @@
 </div>
 <div class="setting-row">
 <div>
+<label class="setting-label" for="igBrowser">Navegador do Instagram</label>
+<div class="setting-desc">Para perfis e stories, use o navegador em que você entrou no Instagram. Os cookies ficam no navegador. Escolha Público para desativar o uso da sessão.</div>
+</div>
+<div style="display:grid;gap:8px;flex:0 0 220px">
+<select class="select" id="igBrowser"></select>
+<button class="btn btn-secondary btn-sm" id="openInstagram">Abrir Instagram</button>
+</div>
+</div>
+<div class="setting-row">
+<div>
 <div class="setting-label">Idioma da interface</div>
 <div class="setting-desc">Idioma padrão dos menus e mensagens</div>
 </div>
@@ -1252,8 +1275,8 @@
 <div class="setting-row">
 <div class="setting-label">Privacidade de metadados padrão</div>
 <select class="select" id="privacy" style="width:240px;">
-<option>Apagar metadados editáveis</option>
-<option>Embaralhar dados (aleatórios)</option>
+<option>Apagar metadados</option>
+<option>Metadados aleatórios</option>
 <option>Remover rastreio e origem</option>
 <option>Manter originais</option>
 </select>
@@ -1304,5 +1327,15 @@
 <div class="toast" id="toast"></div>
 </div>
 
+<dialog id="picker" aria-labelledby="pickTitle">
+<div class="pick-head"><div><h2 id="pickTitle">Selecionar publicações</h2><div id="pickStatus" aria-live="polite"></div></div>
+<button id="pickAll" class="btn btn-secondary btn-sm">Marcar todos</button>
+<button id="pickNone" class="btn btn-secondary btn-sm">Limpar</button></div>
+<div id="tiles"></div>
+<div class="pick-foot"><button class="btn btn-secondary" id="prevPage" aria-label="Página anterior">‹</button>
+<span id="pageNumber"></span><button class="btn btn-secondary" id="nextPage" aria-label="Próxima página">›</button>
+<button class="btn btn-ghost" id="cancelPick">Cancelar</button>
+<button class="btn btn-primary" id="applyPick">Usar seleção</button></div>
+</dialog>
 </body>
 </html>

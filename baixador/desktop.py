@@ -20,6 +20,8 @@ from media import (
     engines,
     inspect_media,
     profile,
+    profile_covers,
+    InstagramOverview,
     safe,
     transfer,
     validate,
@@ -50,6 +52,7 @@ DISPLAY_VERSION = "V" + VERSION
 
 DEFAULT = dict(
     theme="light",
+    igBrowser="",
     motion=True,
     dest=str(
         Path.home() / "Downloads" / "CapturaURL"
@@ -79,8 +82,31 @@ def options(d):
     destination(d["dest"])
 
 
+BROWSERS = {"firefox": "firefox.exe", "chrome": "chrome.exe", "edge": "msedge.exe"}
+
+
+def browser_path(browser):
+    import winreg
+
+    if browser not in BROWSERS:
+        raise Problem("Selecione um navegador.")
+    name = BROWSERS[browser]
+    key = rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{name}"
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, key) as entry:
+                path = Path(winreg.QueryValueEx(entry, "")[0].strip('"'))
+            if path.is_absolute() and path.name.lower() == name and path.is_file():
+                return path
+        except OSError:
+            continue
+    raise Problem("Navegador não encontrado. Confira a instalação.")
+
+
 def settings(d):
     options(d)
+    if d.get("igBrowser") not in ("", *BROWSERS):
+        raise Problem("Navegador inválido.")
     if (
         type(d["parallel"]) != int
         or not 1 <= d["parallel"] <= 5
@@ -115,12 +141,16 @@ class Bridge(QObject):
         self.update_info = None
         self.pool = ThreadPoolExecutor(max_workers=10)
         state = json.loads(self.file.read_text("utf8")) if self.file.exists() else {}
-        self.cfg = dict(state.get("cfg", DEFAULT))
+        self.cfg = {**DEFAULT, **state.get("cfg", {})}
         self.cfg["sites"] = site_defaults(self.cfg["sites"])
         self.history = state.get("history", [])
         self.jobs = state.get("pending", [])
         self.requests = {}
         self.verified = {}
+        self.profile_scope = None
+        self.profile_tabs = {}
+        self.active_tab = None
+        self.profile_revision = 0
         self.completed.connect(self.finish)
         self.tick.connect(self.progress)
         self.closing = False
@@ -207,18 +237,22 @@ class Bridge(QObject):
                 self.emit(
                     "release", text=text, busy=False, available=bool(self.update_info)
                 )
-        elif key in ("video", "perfil"):
+        elif key == "covers":
+            if not stop.is_set():
+                self.emit("covers", value=result, error=err)
+        elif key.startswith("profile:"):
+            if not stop.is_set():
+                tab = int(key.split(":")[1])
+                self.profile_tabs[tab] = result, err
+                if tab == self.active_tab:
+                    self.present_profile(tab)
+                else:
+                    self.emit("profileReady", tab=tab, revision=self.profile_revision)
+        elif key == "video":
             if not stop.is_set():
                 if result:
                     self.verified[key] = result
-                public = {
-                    k: v for k, v in (result or {}).items() if k not in ("url", "items")
-                }
-                if key == "perfil" and result:
-                    public["items"] = [
-                        {k: i[k] for k in ("group", "date", "photo")}
-                        for i in result["items"]
-                    ]
+                public = {k: v for k, v in (result or {}).items() if k != "url"}
                 self.emit(key, value=public, error=err)
         else:
             j = next(i for i in self.jobs if i["id"] == key)
@@ -231,13 +265,17 @@ class Bridge(QObject):
                         0,
                         dict(
                             id=key,
-                            title=j["name"],
+                            title=Path(result["path"]).stem,
                             author=j["author"],
                             when=datetime.now().isoformat(timespec="seconds"),
                             **result,
                         ),
                     )
-                    self.emit("toast", text=result["warning"] or "Salvo • " + j["name"])
+                    self.emit(
+                        "toast",
+                        text=result["warning"]
+                        or "Salvo • " + Path(result["path"]).stem,
+                    )
                     if j["reveal"] and not self.closing:
                         QDesktopServices.openUrl(
                             QUrl.fromLocalFile(str(Path(result["path"]).parent))
@@ -307,6 +345,72 @@ class Bridge(QObject):
                 n += 1
         self.queue()
 
+    def clear_profile(self):
+        self.profile_scope = None
+        self.profile_tabs.clear()
+        self.overview = None
+        self.active_tab = None
+        self.verified.pop("perfil", None)
+        for key, stop in self.requests.items():
+            if key.startswith("profile:") or key == "covers":
+                stop.set()
+
+    def present_profile(self, tab):
+        result, error = self.profile_tabs[tab]
+        public = {}
+        if result:
+            self.verified["perfil"] = result
+            public = {k: v for k, v in result.items() if k not in ("url", "items")}
+            public["items"] = [
+                {k: item[k] for k in ("group", "date", "photo", "title")}
+                for item in result["items"]
+            ]
+        self.emit(
+            "perfil", value=public, error=error, tab=tab, revision=self.profile_revision
+        )
+
+    def inspect_profile(self, d):
+        url, tab, browser = d["url"], d["tab"], d.get("browser", "")
+        sites = dict(self.cfg["sites"])
+        scope = (url, browser, sites)
+        if "covers" in self.requests:
+            self.requests["covers"].set()
+        self.verified.pop("perfil", None)
+        self.profile_revision = d.get("revision", 0)
+        if self.profile_scope != scope or d.get("refresh"):
+            self.clear_profile()
+            self.profile_scope = scope
+            self.overview = InstagramOverview()
+        self.active_tab = tab
+        if tab in self.profile_tabs:
+            self.present_profile(tab)
+            return
+        from urllib.parse import urlsplit
+
+        try:
+            u = urlsplit(url)
+            full = u.hostname in (
+                "www.instagram.com",
+                "instagram.com",
+                "m.instagram.com",
+            ) and not u.path.strip("/").startswith("stories/")
+        except ValueError:
+            full = False
+
+        def load(stop, section, header):
+            return dict(
+                profile(stop, url, sites, section, browser, overview=header),
+                url=url,
+                tab=section,
+            )
+
+        sections = [tab] + ([n for n in (1, 2, 3) if n != tab] if full else [])
+        for section in sections:
+            key = f"profile:{section}"
+            pending = self.requests.get(key)
+            if section not in self.profile_tabs and (not pending or pending.is_set()):
+                self.submit(key, load, section, self.overview if full else None)
+
     def enqueue(self, d):
         key = d["screen"]
         m = self.verified.get(key)
@@ -325,7 +429,11 @@ class Bridge(QObject):
             name = f"{n:03}_{item['title']}" if key == "perfil" else d["name"].strip()
             if not name:
                 raise Problem("Informe o nome do arquivo.")
-            j = {k: v for k, v in item.items() if k not in ("thumb", "description")}
+            j = {
+                k: v
+                for k, v in item.items()
+                if k not in ("thumb", "description", "cover")
+            }
             j.update({k: self.cfg[k] for k in ("collision", "organize", "reveal")})
             j.update(
                 id=uuid4().hex,
@@ -347,7 +455,9 @@ class Bridge(QObject):
             del self.jobs[at : at + len(jobs)]
             raise
         self.pump()
-        self.emit("added", now=d.get("now", False), count=len(jobs))
+        if key == "video":
+            self.verified.pop(key, None)
+        self.emit("added", screen=key, now=d.get("now", False), count=len(jobs))
 
     def check_release(self):
         if "latest" in self.requests or "installer" in self.requests:
@@ -413,6 +523,11 @@ class Bridge(QObject):
                 self.queue()
                 self.refresh()
                 self.submit("engines", engines)
+            elif op == "openInstagram":
+                validate("https://www.instagram.com/", self.cfg["sites"])
+                subprocess.Popen(
+                    [str(browser_path(d["browser"])), "https://www.instagram.com/"]
+                )
             elif op == "update":
                 self.check_release()
             elif op == "window":
@@ -442,6 +557,11 @@ class Bridge(QObject):
                 except OSError:
                     self.cfg = old
                     raise
+                if (
+                    old["sites"] != self.cfg["sites"]
+                    or old["igBrowser"] != self.cfg["igBrowser"]
+                ):
+                    self.clear_profile()
                 self.emit("settings", cfg=self.cfg, defaults=DEFAULT, optional=OPTIONAL)
                 self.emit("toast", text="Alterações salvas")
                 self.pump()
@@ -450,22 +570,35 @@ class Bridge(QObject):
                 if name in d["sites"]:
                     raise Problem("Domínio já cadastrado.")
                 self.emit("domain", value=name)
+            elif op == "covers":
+                m = self.verified.get("perfil")
+                if not m:
+                    return
+                indices = list(dict.fromkeys(d["indices"]))[:12]
+                entries = [
+                    (n, m["items"][n])
+                    for n in indices
+                    if type(n) is int and 0 <= n < len(m["items"])
+                ]
+                self.submit(
+                    "covers", profile_covers, entries, self.cfg["sites"], d["page"]
+                )
+            elif op == "stopCovers":
+                if "covers" in self.requests:
+                    self.requests["covers"].set()
             elif op in ("clear", "inspect"):
                 key = d["screen"]
-                self.verified.pop(key, None)
-                if key in self.requests:
-                    self.requests[key].set()
-                if op == "inspect":
-                    if key == "video":
-                        self.submit(key, inspect_media, d["url"], self.cfg["sites"])
+                if key == "perfil":
+                    if op == "clear":
+                        self.clear_profile()
                     else:
-
-                        def load(stop, url, tab, sites):
-                            return dict(
-                                profile(stop, url, sites, tab), url=url, tab=tab
-                            )
-
-                        self.submit(key, load, d["url"], d["tab"], self.cfg["sites"])
+                        self.inspect_profile(d)
+                else:
+                    self.verified.pop("video", None)
+                    if "video" in self.requests:
+                        self.requests["video"].set()
+                    if op == "inspect":
+                        self.submit("video", inspect_media, d["url"], self.cfg["sites"])
             elif op == "enqueue":
                 self.enqueue(d)
             elif op == "job":
@@ -539,7 +672,6 @@ class Window(QWebEngineView):
         self.setWindowIcon(QIcon(str(HERE / "logo.ico")))
         self.setMinimumSize(820, 560)
         self.resize(980, 680)
-        self.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.setAcceptDrops(False)
         page = LocalPage(self)
         self.setPage(page)
@@ -574,6 +706,38 @@ class Window(QWebEngineView):
             html = html.replace('class="splash-card"', 'class="splash-card theme-blue"')
         page.loadFinished.connect(lambda ok: setattr(page, "sealed", True))
         self.setHtml(html.replace("</body>", "<script>" + js + "</script></body>"))
+
+    def contextMenuEvent(self, event):
+        from PySide6.QtWidgets import QMenu
+
+        req = self.lastContextMenuRequest()
+        if not req or not (req.isContentEditable() or req.selectedText()):
+            return
+        menu = QMenu(self)
+        actions = QWebEnginePage.WebAction
+        commands = [(actions.Copy, "Copiar")]
+        if req.isContentEditable():
+            commands = [
+                (actions.Undo, "Desfazer"),
+                (actions.Redo, "Refazer"),
+                None,
+                (actions.Cut, "Recortar"),
+                (actions.Copy, "Copiar"),
+                (actions.Paste, "Colar"),
+                None,
+                (actions.SelectAll, "Selecionar tudo"),
+            ]
+        for entry in commands:
+            if not entry:
+                menu.addSeparator()
+                continue
+            code, label = entry
+            action = self.pageAction(code)
+            item = menu.addAction(label)
+            item.setEnabled(action.isEnabled())
+            item.triggered.connect(action.trigger)
+        menu.exec(event.globalPos())
+        menu.deleteLater()
 
     def closeEvent(self, e):
         b = self.bridge

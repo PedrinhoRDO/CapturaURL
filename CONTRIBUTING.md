@@ -25,7 +25,7 @@ A automação abre janelas, usa mídia gerada localmente e serve apenas em loopb
 
 A publicação oficial é feita por mantenedores com permissão para enviar tags ao repositório. Uma alteração na documentação não exige nova versão.
 
-A versão 1.0 usa a tag v1.0.0. As tags v1.1.1 e v1.1.2 pertencem à numeração antiga e o atualizador as ignora. Não reutilize essas tags. Instalações antigas precisam migrar manualmente ou aguardar uma versão superior a 1.1.2.
+A versão 1.0 usa a tag v1.0.0. As tags v1.1.1 e v1.1.2 pertencem à numeração antiga. A partir de 1.2.0, use sempre uma versão superior à última publicada. Antes de publicar, a automação instala a 1.0 em um Windows temporário, executa o instalador novo e verifica os motores, a pasta de dados, o PATH, o atalho e a abertura do aplicativo.
 
 1. Revise as mudanças e atualize [baixador/VERSION](baixador/VERSION) no formato `X.Y.Z`, sem o prefixo `v`.
 2. Com a alteração integrada à branch `main`, sincronize a cópia local e execute os testes e a compilação acima. Confira o instalador antes de prosseguir.
@@ -57,3 +57,18 @@ capturaurl fetch --url "https://example.org/video.mp4" --formato mp3 --qualidade
 ```
 
 Os endereços acima são ilustrativos. Leia uma linha JSON UTF-8 por evento e confira o código de saída. Zero indica sucesso e 2 indica erro tratado. Para agentes, prefira `fetch`, com destino absoluto, sem sobrescrita e com as fontes configuradas na janela. Opções de privacidade disponíveis são clean, shuffle, strip e keep. Para vídeo use best, 1080p, 720p, 480p ou 360p. Para áudio use 128, 192 ou 320. A CLI clássica conserva download, inspect-profile e download-profile com opções próprias. Não forneça credenciais nem links privados a agentes. Saídas de inspeção e logs da CLI clássica podem conter a URL informada.
+
+### Perfis e stories pelo terminal
+
+Use `--aba` com `inspect-profile` ou `download-profile` para escolher `videos`, `posts`, `destaques` ou `stories`. A CLI só consulta a sessão quando o navegador é indicado explicitamente. Use somente links autorizados. Não publique URLs privadas, cookies ou a saída bruta do terminal.
+
+Com o aplicativo instalado, informe um perfil real na variável $perfil. Para testar o acesso público, omita a opção de navegador.
+
+```powershell
+$perfil = Read-Host "Link do perfil autorizado"
+capturaurl inspect-profile --url "$perfil" --aba stories --cookies firefox
+capturaurl download-profile --url "$perfil" --aba stories --cookies firefox --sem-imagens --limite 1
+.\.venv\Scripts\python.exe tests/perfil_real.py --cli "$env:LOCALAPPDATA\Programs\CapturaURL\bin\capturaurl.exe" --url "$perfil" --aba stories --navegador firefox
+```
+
+O teste manual usa uma pasta temporária, exige um MP4 com vídeo e duração positiva e verifica a decodificação até o fim. Escolha um perfil com vídeo ativo na aba solicitada. A saída informa duração, tamanho e presença de áudio.

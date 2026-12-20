@@ -40,7 +40,7 @@ if os.environ.get("CAPTURAURL_INSTALLED"):
     SCRIPTS /= "tools"
 try:
     BIN = Path(distribution("ffmpeg-binaries").locate_file("ffmpeg/binaries/bin"))
-except (ModuleNotFoundError,PackageNotFoundError):
+except (ModuleNotFoundError, PackageNotFoundError):
     BIN = SCRIPTS
 TOOLS = {
     k: (BIN if k.startswith("ff") else SCRIPTS) / (k + ".exe")
@@ -246,6 +246,24 @@ def run(stop, tool, *args, timeout=7200, progress=None, cwd=None):
                 if proc.returncode:
                     err.seek(0)
                     msg = err.read().decode("utf8", "replace").lower()
+                    if "drm protected" in msg or "drm-protected" in msg:
+                        raise Problem(
+                            "A fonte não ofereceu uma faixa utilizável sem proteção DRM."
+                        )
+                    if "429" in msg:
+                        raise Problem(
+                            "Limite de consultas atingido. Aguarde antes de tentar de novo."
+                        )
+                    if (
+                        "impersonate" in msg
+                        and "no impersonate" not in msg
+                        and "none of these" in msg
+                    ):
+                        raise Problem(
+                            "A fonte exige um cliente de rede indisponível nesta instalação."
+                        )
+                    if "video is unavailable" in msg:
+                        raise Problem("Este vídeo está indisponível na fonte.")
                     if re.search(
                         "login|sign in|private|restricted|cookies|403|401|authentication",
                         msg,
@@ -287,6 +305,7 @@ def probe(stop, src):
             "-protocol_whitelist",
             "file,pipe" if isinstance(src, Path) else "https,http,tcp,tls,crypto",
             "-show_streams",
+            "-show_chapters",
             "-show_format",
             "-of",
             "json",
@@ -436,15 +455,31 @@ def inspect_media(stop, url, sites):
     )
 
 
-def gallery_items(stop, url, sites, ancestors=()):
+def gallery_items(
+    stop, url, sites, ancestors=(), session=(), timeout=150, deadline=None
+):
+    if session and urlsplit(url).hostname not in ("www.instagram.com", "instagram.com"):
+        raise Problem("Sessão disponível apenas para o Instagram.")
     validate(url, sites)
     if url in ancestors or len(ancestors) > 3:
         raise Problem("Coleção recursiva ou profunda demais.")
-    rows = json.loads(run(stop, "gallery-dl", "-j", url, timeout=150))
+    if deadline is None:
+        deadline = time.monotonic() + timeout
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise Problem("Tempo de espera esgotado.")
+    opts = ("-o", "extractor.instagram.videos=merged")
+    rows = json.loads(
+        run(stop, "gallery-dl", *session, *opts, "-j", url, timeout=remaining)
+    )
     for row in rows:
         check(stop)
         if row[0] == -1:
-            reason = str(row[1]).lower()
+            reason = str(row[1:]).lower()
+            if "429" in reason or "ratelimit" in reason:
+                raise Problem(
+                    "Limite de consultas atingido. Aguarde antes de tentar de novo."
+                )
             if any(
                 k in reason for k in ("auth", "login", "private", "permission", "403")
             ):
@@ -453,7 +488,9 @@ def gallery_items(stop, url, sites, ancestors=()):
         if row[0] == 6:
             meta = row[2] if len(row) > 2 else {}
             group = meta.get("title") or meta.get("highlight_id") or meta.get("id")
-            for sub in gallery_items(stop, row[1], sites, ancestors + (url,)):
+            for sub in gallery_items(
+                stop, row[1], sites, ancestors + (url,), session, deadline=deadline
+            ):
                 if group:
                     sub[2].setdefault("highlight_title", str(group))
                 yield sub
@@ -461,14 +498,243 @@ def gallery_items(stop, url, sites, ancestors=()):
             yield row
 
 
-def profile(stop, url, sites, tab):
+def instagram_embed(stop, path, sites):
+    # Read only the JSON published by the public embed, never evaluate page scripts.
+    page = small(stop, f"https://www.instagram.com/{path}/embed/", sites).decode("utf8")
+    match = re.search(r'"contextJSON"\s*:\s*', page)
+    if not match:
+        raise Problem("A prévia pública do Instagram não está disponível.")
+    payload, _ = json.JSONDecoder().raw_decode(page, match.end())
+    return json.loads(payload)
+
+
+class InstagramOverview:
+    """One public header shared by the collection jobs of a single verification."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.data = None
+        self.avatar = None
+
+    def read(self, stop, handle, sites):
+        with self.lock:
+            check(stop)
+            if self.data is None:
+                try:
+                    ctx = instagram_embed(stop, handle, sites)["context"]
+                    self.data = (
+                        ctx if ctx.get("username", "").lower() == handle.lower() else {}
+                    )
+                except (
+                    Problem,
+                    KeyError,
+                    TypeError,
+                    ValueError,
+                    requests.RequestException,
+                ):
+                    check(stop)
+                    self.data = {}
+            return self.data
+
+    def picture(self, stop, link, sites):
+        with self.lock:
+            check(stop)
+            if self.avatar is None and link:
+                self.avatar = thumbnail(stop, link, sites)
+            return self.avatar or ""
+
+
+def instagram_public(user, context):
+    if context.get("username", "").lower() != user.lower():
+        raise Problem("O Instagram não confirmou o perfil.")
+    for entry in context.get("graphql_media") or []:
+        post = entry.get("shortcode_media") or {}
+        code = post.get("shortcode", "")
+        if not re.fullmatch("[a-zA-Z0-9_-]+", code):
+            continue
+        stamp = post.get("taken_at_timestamp")
+        meta = dict(
+            user=context,
+            display_url=post.get("display_url"),
+            post_id=code,
+            date=date.fromtimestamp(stamp).isoformat() if stamp else "",
+        )
+        if post.get("is_video"):
+            yield [
+                3,
+                f"https://www.instagram.com/p/{code}/",
+                dict(meta, extension="mp4", public_post=True),
+            ]
+        elif post.get("display_url"):
+            yield [3, post["display_url"], dict(meta, extension="jpg")]
+
+
+def instagram_rows(
+    stop, parts, sites, tab, browser, cookies_file, notes, limit, overview
+):
+    story = parts[0] == "stories"
+    if story and len(parts) >= 2 and parts[1] == "highlights":
+        if tab != 2 or len(parts) != 3 or not parts[2].isdigit():
+            raise Problem("Abra este link em Destaques.")
+        paths = ["/".join(parts)]
+        user = "Instagram"
+    else:
+        if story and tab != 3:
+            raise Problem("Abra este link em Stories.")
+        if story:
+            parts = parts[1:]
+        user = parts[0] if parts else ""
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.]{0,29}", user)
+            or user in ("p", "reel", "explore", "accounts", "stories")
+            or len(parts) > 2
+            or (
+                len(parts) == 2
+                and not (
+                    parts[1].isdigit()
+                    if story
+                    else parts[1] in ("posts", "reels", "tagged", "highlights")
+                )
+            )
+        ):
+            raise Problem(
+                "Cole o perfil do Instagram ou um link de story. Para um Reel individual, use Vídeos e posts."
+            )
+        paths = [
+            [user + "/posts", user + "/reels"],
+            [user + "/posts", user + "/reels"],
+            [user + "/highlights"],
+            ["stories/" + ("/".join(parts) if story else user)],
+        ][tab]
+    session = ()
+    if browser:
+        if browser not in ("firefox", "chrome", "edge"):
+            raise Problem("Navegador inválido.")
+        session = ("--cookies-from-browser", browser + "/instagram.com")
+    elif cookies_file:
+        session = ("--cookies", str(Path(cookies_file).resolve()))
+    found = False
+    videos = set()
+    post_ids = set()
+    total = None
+    for path in paths:
+        if tab in (0, 1) and path.endswith("/reels") and found:
+            total = overview.read(stop, user, sites).get("posts_count")
+            if type(total) is int and total > 0 and len(post_ids) >= total:
+                break
+        if tab == 0 and limit > 0 and len(videos) >= limit:
+            notes.append(
+                "Limite atingido nos posts. Limpe o limite e verifique novamente para incluir a aba Reels."
+            )
+            break
+        try:
+            for row in gallery_items(
+                stop,
+                f"https://www.instagram.com/{path}/",
+                sites,
+                session=session,
+                timeout=20 if found else (55 if session else 15),
+            ):
+                found = True
+                meta = row[2]
+                post_id = meta.get("post_id") or meta.get("post_shortcode")
+                if post_id:
+                    post_ids.add(str(post_id))
+                if "." + str(meta.get("extension", "")).lower() in DIRECT_EXTS:
+                    videos.add(meta.get("media_id") or row[1])
+                yield row
+        except Problem as exc:
+            check(stop)
+            if "Limite de consultas" in str(exc):
+                if not found:
+                    raise
+                notes.append(
+                    "Lista parcial. Limite de consultas do Instagram atingido."
+                )
+                break
+            if found:
+                notes.append("Lista parcial. O Instagram não retornou toda a coleção.")
+                continue
+            if tab in (0, 1) and path != paths[-1] and session:
+                notes.append("O Instagram não retornou todos os posts.")
+                continue
+            if tab in (0, 1) and not session:
+                break
+            if tab == 3:
+                raise Problem(
+                    "Stories indisponíveis. Confira se há stories ativos e selecione uma sessão do Instagram com acesso."
+                ) from exc
+            raise Problem(
+                "O Instagram não liberou a coleção. Confira o link e a sessão selecionada."
+            ) from exc
+    if found and type(total) is int and post_ids and len(post_ids) < total:
+        notes.append(
+            f"Consulta parcial. {len(post_ids)} de {total} publicações disponíveis."
+        )
+    if not found and tab in (0, 1) and not session:
+        try:
+            yield from instagram_public(user, overview.read(stop, user, sites))
+        except (Problem, ValueError, KeyError, requests.RequestException) as exc:
+            check(stop)
+            raise Problem(
+                "Sem prévia pública. Confira o perfil ou selecione uma sessão do Instagram."
+            ) from exc
+        notes.append(
+            "Prévia pública parcial. Para consultar mais itens, selecione uma sessão do Instagram."
+        )
+
+
+def playlist_videos(data):
+    for item in data.get("entries") or []:
+        if not item:
+            continue
+        if "entries" in item:
+            yield from playlist_videos(item)
+        elif item.get("live_status") not in ("is_live", "is_upcoming"):
+            yield item
+
+
+def domain_for_gallery(host):
+    return any(
+        host == d or host.endswith("." + d)
+        for d in (
+            "reddit.com",
+            "pinterest.com",
+            "tumblr.com",
+            "imgur.com",
+            "x.com",
+            "twitter.com",
+            "facebook.com",
+        )
+    )
+
+
+def profile(stop, url, sites, tab, browser="", cookies_file="", limit=0, overview=None):
     u = validate(url, sites)
-    user = u.path.strip("/").split("/")[0]
+    parts = u.path.strip("/").split("/")
+    user = parts[0]
+    if type(limit) is not int or limit < 0:
+        raise Problem("Limite inválido.")
+    if tab not in range(4):
+        raise Problem("Tipo de coleção inválido.")
+    notes = []
     author = user or u.hostname
     source = detectar_plataforma(url)
     avatar = ""
     items = []
-    if u.path.lower().endswith((".rss", ".xml")):
+    followers = total_posts = None
+    fullname = ""
+    if source != "Instagram Reels" and (tab == 3 or browser or cookies_file):
+        raise Problem(
+            "Stories e sessão de perfil estão disponíveis apenas para o Instagram."
+        )
+    if source == "Instagram Reels" and u.hostname not in (
+        "instagram.com",
+        "www.instagram.com",
+        "m.instagram.com",
+    ):
+        raise Problem("Cole um link de perfil de instagram.com.")
+    if u.path.lower().endswith((".rss", ".xml")) and source != "Instagram Reels":
         channel = ElementTree.fromstring(small(stop, url, sites)).find("channel")
         if channel is None:
             raise Problem("Feed RSS sem canal.")
@@ -498,22 +764,43 @@ def profile(stop, url, sites, tab):
                     direct=True,
                 )
             )
-    elif source == "Instagram Reels" or tab != 0:
+    elif (
+        source == "Instagram Reels"
+        or tab == 2
+        or (
+            tab == 1
+            and source not in ("YouTube", "Vimeo", "TikTok", "Loom", "PeerTube")
+            and domain_for_gallery(u.hostname)
+        )
+    ):
         if source == "Instagram Reels":
             source = "Instagram"
-            url = f"https://www.instagram.com/{user}/" + (
-                "highlights/" if tab == 2 else "posts/"
+            if user == "stories" and len(parts) > 1:
+                author = parts[1]
+            overview = overview or InstagramOverview()
+            info = instagram_rows(
+                stop, parts, sites, tab, browser, cookies_file, notes, limit, overview
             )
         elif source in ("YouTube", "Vimeo", "TikTok", "Loom", "PeerTube"):
             raise Problem(
                 ("Destaques" if tab == 2 else "Posts")
                 + " indisponíveis para este link."
             )
-        info = gallery_items(stop, url, sites)
+        else:
+            info = gallery_items(stop, url, sites)
         for row in info:
             _, media, m = row[:3]
+            extract = m.get("public_post", False)
+            if media.startswith("ytdl:"):
+                extract = not m.get("video_url")
+                media = m.get("video_url") or media[5:]
+                if not media.startswith(("http://", "https://")):
+                    continue
             person = m.get("user") or m.get("author") or {}
             if isinstance(person, dict):
+                followers = person.get("followers_count", followers)
+                total_posts = person.get("posts_count", total_posts)
+                fullname = person.get("full_name") or fullname
                 author = person.get("username") or person.get("name") or author
                 avatar = person.get("profile_pic_url") or avatar
             elif isinstance(person, str):
@@ -529,9 +816,16 @@ def profile(stop, url, sites, tab):
                 group = group.get("title") or group.get("id") or ""
             if tab == 2 and source == "Instagram" and not group:
                 group = m.get("title") or ""
-            ext = "." + str(m.get("extension", "")).lower()
+            if tab != 2:
+                group = ""
+            ext = (
+                "."
+                + str(
+                    m.get("extension") or Path(urlsplit(media).path).suffix.lstrip(".")
+                ).lower()
+            )
             if ext not in DIRECT_EXTS | IMAGE_EXTS:
-                raise Problem("Formato de coleção incompatível.")
+                continue
             items.append(
                 dict(
                     url=media,
@@ -539,14 +833,46 @@ def profile(stop, url, sites, tab):
                     date=str(m.get("date") or "")[:10],
                     photo=ext in IMAGE_EXTS,
                     group=str(group),
-                    gallery=url,
-                    direct=True,
+                    direct=not extract,
+                    cover=m.get("display_url")
+                    or m.get("thumbnail_src")
+                    or (media if ext in IMAGE_EXTS else ""),
+                    media_id=m.get("media_id"),
                 )
             )
     else:
-        info = json.loads(
-            run(stop, "yt-dlp", "--flat-playlist", "-J", "--", url, timeout=120)
-        )
+        bounds = ("--playlist-end", str(limit)) if limit > 0 else ()
+        if bounds:
+            notes.append(
+                "Consulta limitada. Limpe o limite e verifique de novo para buscar a lista completa."
+            )
+        try:
+            data = run(
+                stop, "yt-dlp", "--flat-playlist", *bounds, "-J", "--", url, timeout=120
+            )
+        except Problem as exc:
+            check(stop)
+            if (
+                bounds
+                or source not in ("TikTok", "YouTube", "Vimeo")
+                or not str(exc).startswith(("Falha em", "Tempo de"))
+            ):
+                raise
+            data = run(
+                stop,
+                "yt-dlp",
+                "--flat-playlist",
+                "--playlist-end",
+                "30",
+                "-J",
+                "--",
+                url,
+                timeout=60,
+            )
+            notes.append(
+                "Lista parcial. A consulta completa falhou. Exibindo até 30 itens por lista."
+            )
+        info = json.loads(data)
         if "entries" not in info:
             raise Problem("Este link não identifica um perfil ou canal.")
         author = (
@@ -560,9 +886,17 @@ def profile(stop, url, sites, tab):
             ),
             "",
         )
-        for e in info["entries"]:
+        followers = info.get("channel_follower_count")
+        total_posts = info.get("playlist_count")
+        for e in playlist_videos(info):
             if not e or not e.get("url"):
                 continue
+            link = e.get("url")
+            if not link.startswith(("http://", "https://")):
+                if source == "YouTube" and re.fullmatch(r"[\w-]{11}", link):
+                    link = "https://www.youtube.com/watch?v=" + link
+                else:
+                    continue
             stamp = e.get("upload_date") or (
                 date.fromtimestamp(e["timestamp"]).isoformat()
                 if e.get("timestamp")
@@ -570,7 +904,16 @@ def profile(stop, url, sites, tab):
             )
             items.append(
                 dict(
-                    url=e["url"],
+                    url=link,
+                    cover=e.get("thumbnail")
+                    or next(
+                        (
+                            t.get("url")
+                            for t in reversed(e.get("thumbnails") or [])
+                            if t.get("url")
+                        ),
+                        "",
+                    ),
                     title=e.get("title") or e.get("id") or author,
                     group="",
                     photo=False,
@@ -582,19 +925,70 @@ def profile(stop, url, sites, tab):
         i
         for i in items
         if (tab == 2 and i["group"])
-        or (tab != 2 and not i["group"] and (tab == 1 or not i["photo"]))
+        or (tab != 2 and not i["group"] and (tab in (1, 3) or not i["photo"]))
     ]
     if tab == 2 and not items:
         raise Problem("Destaques indisponíveis para este link.")
+    if tab == 3 and not items:
+        raise Problem("Nenhum story ativo disponível para a sessão atual.")
+    seen = set()
+    unique = []
     for i in items:
+        identity = i["url"]
+        if source == "Instagram":
+            identity = i.pop("media_id", None) or urlsplit(identity).path
+        if identity in seen:
+            continue
+        seen.add(identity)
+        unique.append(i)
         validate(i["url"], sites)
-        i.update(author=redact(author), title=safe(i["title"]), tab=tab)
+        i.update(author=redact(author), title=safe(i["title"]), tab=tab, origin=url)
+    if (
+        source == "Instagram"
+        and followers is None
+        and not u.path.startswith("/stories/highlights/")
+    ):
+        try:
+            handle = parts[1] if parts[0] == "stories" else user
+            ctx = overview.read(stop, handle, sites)
+            if ctx.get("username", "").lower() == handle.lower():
+                followers = ctx.get("followers_count")
+                total_posts = ctx.get("posts_count")
+                fullname = ctx.get("full_name") or fullname
+                avatar = ctx.get("profile_pic_url") or avatar
+        except (Problem, KeyError, TypeError, ValueError, requests.RequestException):
+            check(stop)
     return dict(
+        followers=followers if type(followers) is int else None,
+        posts=total_posts if type(total_posts) is int else None,
+        fullname=redact(fullname)[:80],
         author=redact(author),
         source=source,
-        thumb=thumbnail(stop, avatar, sites),
-        items=items,
+        thumb=overview.picture(stop, avatar, sites)
+        if overview
+        else thumbnail(stop, avatar, sites),
+        items=unique,
+        notice=" ".join(notes),
     )
+
+
+def profile_covers(stop, entries, sites, page):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def load(pair):
+        index, item = pair
+        check(stop)
+        src = item.get("cover") or (item["url"] if item["direct"] else "")
+        if not isinstance(src, str) or not src:
+            return index, ""
+        frame = not item.get("cover") and not item["photo"]
+        image = thumbnail(stop, src, sites, frame)
+        if not image and item.get("direct") and not item["photo"] and not frame:
+            image = thumbnail(stop, item["url"], sites, True)
+        return index, image
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(page=page, pictures=dict(pool.map(load, entries)))
 
 
 def neutral():
@@ -603,6 +997,11 @@ def neutral():
         artist=secrets.token_hex(6),
         date=str(1980 + secrets.randbelow(40)),
         comment=secrets.token_hex(12),
+        album=secrets.token_hex(8),
+        album_artist=secrets.token_hex(8),
+        composer=secrets.token_hex(8),
+        # ID3 readers can interpret a leading number as a standard genre code.
+        genre=secrets.choice("abcdef") + secrets.token_hex(5),
     )
 
 
@@ -630,8 +1029,9 @@ def photo_convert(src, out, mode, title):
                     tags["title"],
                     tags["artist"],
                     tags["date"] + ":01:01 00:00:00",
-                    tags["comment"],
+                    secrets.token_hex(16),
                 )
+                ex[305] = secrets.token_hex(8)
             im.save(out, quality=96, **({"exif": ex.tobytes()} if ex else {}))
         with Image.open(out) as result:
             result.load()
@@ -644,7 +1044,14 @@ def photo_convert(src, out, mode, title):
                     after != dict(ex)
                     or any(
                         k in result.info
-                        for k in ("xmp", "comment", "XML:com.adobe.xmp")
+                        for k in (
+                            "xmp",
+                            "comment",
+                            "XML:com.adobe.xmp",
+                            "icc_profile",
+                            "photoshop",
+                            "iptc",
+                        )
                     )
                 )
             ):
@@ -721,6 +1128,12 @@ def convert(stop, src, out, j, report):
     expected = {}
     if mode != "keep":
         args += ["-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1"]
+        if mode in ("clean", "shuffle"):
+            args += ["-fflags", "+bitexact", "-flags:a", "+bitexact"]
+            if fmt == "mp4":
+                args += ["-flags:v", "+bitexact", "-metadata:s:v", "encoder= "]
+            if fmt == "mp3" and mode == "clean":
+                args += ["-id3v2_version", "0", "-write_id3v1", "0"]
         if mode == "strip":
             expected = {
                 "title": redact(tags_of(before)[0].get("title") or j["title"])
@@ -754,6 +1167,25 @@ def convert(stop, src, out, j, report):
     custom_handlers = [
         st.get("tags", {}).get("handler_name", "") for st in after["streams"]
     ]
+    if mode in ("clean", "shuffle"):
+        # Compare every output field, including tags otherwise classified as technical.
+        fields = {k.lower(): v for k, v in after["format"].get("tags", {}).items()}
+        for key in ("major_brand", "minor_version", "compatible_brands"):
+            fields.pop(key, None)
+        if fields != expected or after.get("chapters"):
+            raise Problem("O arquivo contém metadados inesperados.")
+        allowed = {
+            "handler_name": ("VideoHandler", "SoundHandler"),
+            "vendor_id": ("[0][0][0][0]",),
+            "language": ("und",),
+            "encoder": (" ", "Lavf lame"),
+        }
+        for stream in after["streams"]:
+            if any(
+                v not in allowed.get(k.lower(), ())
+                for k, v in stream.get("tags", {}).items()
+            ):
+                raise Problem("A faixa contém dados adicionais. Arquivo não salvo.")
     if mode != "keep" and (
         actual[0] != expected
         or any(actual[1:])
@@ -772,6 +1204,8 @@ def convert(stop, src, out, j, report):
 def fetch(stop, j, tmp, report):
     sites, url = j["sites"], j["url"]
     validate(url, sites)
+    if j.get("tab") is not None and j.get("origin"):
+        validate(j["origin"], sites)
     if j.get("gallery"):
         validate(j["gallery"], sites)
         run(stop, "gallery-dl", "-D", tmp, "-f", "source.{extension}", url, cwd=tmp)
@@ -800,6 +1234,7 @@ def fetch(stop, j, tmp, report):
             "yt-dlp",
             "--no-playlist",
             "--abort-on-unavailable-fragments",
+            *(["--check-formats"] if detectar_plataforma(url) == "Vimeo" else []),
             "--newline",
             "-f",
             fmt,
@@ -818,11 +1253,15 @@ def fetch(stop, j, tmp, report):
 
 def transfer(stop, j, report):
     folder = destination(j["dest"])
-    if j.get("tab") is not None or (j["organize"] and j["author"]):
+    if not j.get("exact") and (
+        j.get("tab") is not None or (j["organize"] and j["author"])
+    ):
         folder /= safe(j["author"])[:60]
-    if j.get("tab") is not None:
+    if not j.get("exact") and j.get("tab") is not None:
         folder /= (
-            "Imagens - Destaques"
+            "Stories"
+            if j["tab"] == 3
+            else ("Imagens - Destaques" if j["photo"] else "Videos - Destaques")
             if j["tab"] == 2
             else "Imagens - Posts"
             if j["photo"]
@@ -852,7 +1291,7 @@ def transfer(stop, j, report):
             if j.get("photo")
             else convert(stop, src, out, j, report)
         )
-        name = safe(j["name"])
+        name = secrets.token_hex(12) if j["privacy"] == "shuffle" else safe(j["name"])
         target = folder / (name + "." + ext)
         with PUBLICATION:
             check(stop)
@@ -870,4 +1309,3 @@ def transfer(stop, j, report):
         return dict(path=str(target), warning=warning, size=target.stat().st_size)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
-

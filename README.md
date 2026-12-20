@@ -22,7 +22,7 @@ Confira a prévia da mídia e escolha o formato, a qualidade e a pasta antes de 
 
 ## Instalação
 
-**Se você usa a versão 1.1.1 ou 1.1.2**, feche o CapturaURL e execute o instalador da 1.0 sobre a instalação atual. A numeração foi reiniciada, por isso essas duas versões não oferecem a 1.0 automaticamente.
+**Já tem o CapturaURL?** A versão 1.2.0 pode ser instalada sobre a 1.0, a 1.1.1 ou a 1.1.2. Abra **Configurações → Avançado → Verificar atualizações** e confirme a instalação com a fila vazia.
 
 1. Reserve cerca de **4 GB livres** e mantenha a conexão com a internet durante a instalação.
 2. Execute `CapturaURL-Setup.exe`. O instalador inclui Python e baixa os componentes necessários. Você pode instalar sem privilégios de administrador.
@@ -32,7 +32,7 @@ Confira a prévia da mídia e escolha o formato, a qualidade e a pasta antes de 
 
 ## Seu primeiro download
 
-1. Em **Baixar vídeo**, cole um link público de mídia que você tem autorização para baixar e clique em **Verificar**.
+1. Em **Vídeos e posts**, cole um link público de mídia que você tem autorização para baixar e clique em **Verificar**.
 2. Confira o título e o autor. Ajuste o nome do arquivo e a pasta de destino.
 3. Escolha o formato, a qualidade e o modo de privacidade.
 4. Clique em **Baixar agora** para dar prioridade ao item ou em **Adicionar à fila** para colocá-lo no fim da lista. A transferência começa assim que houver uma vaga.
@@ -46,9 +46,19 @@ A resolução depende da mídia original. Por padrão, se o nome já existir, o 
 
 ## Organize seus downloads
 
-- **Baixar perfil** permite selecionar vídeos, posts ou destaques quando a fonte oferece esses conteúdos. Use os filtros de data, quantidade e tipo de mídia para limitar a seleção.
+- **Perfil** permite selecionar vídeos, posts, destaques ou stories quando a fonte oferece esses conteúdos. Use os filtros de data, quantidade e tipo de mídia para limitar a seleção.
 - **Fila** mostra o progresso das transferências. Você pode cancelar uma tarefa, remover um item pendente ou repetir um download que falhou.
 - **Histórico** permite buscar por título ou autor, abrir a pasta e localizar um arquivo que mudou de lugar.
+
+### Instagram e stories
+
+1. Em **Configurações → Geral → Navegador do Instagram**, escolha o navegador em que você usa a conta. Use **Abrir Instagram** para entrar pelo próprio navegador e clique em **Salvar alterações** no CapturaURL.
+2. Em **Perfil**, cole o link do perfil. Escolha **Posts** para reunir fotos, vídeos e Reels ou **Stories** para ver os itens ativos. Também é possível colar um link direto de story.
+3. Em **Conteúdo**, filtre por fotos e vídeos, só fotos ou só vídeos. Clique em **Selecionar por capa**, marque os itens desejados e confirme em **Usar seleção**. O limite é aplicado depois da seleção. Confira o total antes de clicar em **Adicionar à fila**.
+
+Ao verificar um perfil do Instagram, o aplicativo consulta Posts, Destaques e Stories em paralelo. Você pode alternar entre as abas sem repetir a consulta. A seleção por capa e os filtros ficam guardados em cada aba. Clique em **Verificar** para atualizar. Trocar de perfil ou de sessão inicia outra verificação.
+
+O acesso público pode mostrar apenas uma prévia. A configuração guarda o nome do navegador. O extrator consulta os cookies do Instagram no navegador escolhido para listar o conteúdo ao qual sua conta tem acesso. Para voltar ao modo sem sessão, selecione **Público** e salve. Se a sessão expirar, entre novamente pelo navegador e repita a consulta. A disponibilidade depende das permissões da conta e da fonte.
 
 ## Fontes e privacidade
 
@@ -56,7 +66,9 @@ YouTube, Instagram, TikTok, Vimeo e Loom vêm ativados por padrão. Para habilit
 
 A disponibilidade varia conforme o site e as permissões de acesso. Cadastrar um domínio por si só não garante que o aplicativo consiga extrair a mídia.
 
-Os quatro modos de privacidade permitem apagar metadados editáveis, substituí-los por valores aleatórios, manter apenas o título básico ou preservar os dados compatíveis com o formato. Esses modos não garantem anonimato. O histórico local registra nomes e caminhos dos arquivos.
+**Apagar metadados** remove os campos descritivos e verifica o resultado antes de salvar. **Metadados aleatórios** gera um nome de arquivo e valores novos para campos como título, autor e data. **Remover apenas rastreio e origem** preserva o título básico. **Manter metadados originais** conserva os campos compatíveis com o formato de saída.
+
+Essas opções afetam o arquivo. Dados técnicos de reprodução, conteúdo visível e audível, registros da plataforma e histórico local podem identificar a origem ou a atividade. Nenhum modo garante anonimato.
 
 ## Dúvidas frequentes
 

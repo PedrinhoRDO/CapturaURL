@@ -5,6 +5,12 @@ from core import _proteger_destino, BaixadorError
 
 
 class TestControls(unittest.TestCase):
+    def test_mp3_genre_is_text(self):
+        from unittest.mock import patch
+
+        with patch("media.secrets.token_hex", return_value="12abc01234"):
+            self.assertRegex(neutral()["genre"], r"^[a-f]12abc01234$")
+
     def test_block(self):
         for url in (
             "not a link",
@@ -115,8 +121,10 @@ class TestTransfer(unittest.TestCase):
         with self.assertRaises(Exception):
             self.job(collision=1, url=self.url + "/perfil.xml")
         self.assertEqual(p.read_bytes(), original)
-        self.job(collision=1, privacy="shuffle")
-        self.assertNotEqual(p.read_bytes(), original)
+        random_file = Path(self.job(collision=1, privacy="shuffle")["path"])
+        self.assertEqual(p.read_bytes(), original)
+        self.assertRegex(random_file.stem, r"^[a-f0-9]{24}$")
+        self.assertNotEqual(random_file.read_bytes(), original)
 
     def test_restricted(self):
         with self.assertRaisesRegex(Problem, "restrito"):

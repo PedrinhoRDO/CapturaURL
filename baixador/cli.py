@@ -24,7 +24,18 @@ from core import (
 
 from updates import VERSION
 import threading
-from media import engines, inspect_media, transfer, site_defaults, Problem
+from media import (
+    engines,
+    inspect_media,
+    transfer,
+    site_defaults,
+    Problem,
+    profile,
+    safe,
+    destination,
+)
+from datetime import date
+from urllib.parse import urlsplit
 
 BASE = Path(__file__).resolve().parents[1]
 INSTALLED = os.environ.get("CAPTURAURL_INSTALLED")
@@ -35,6 +46,129 @@ DEFAULT_PROFILES_DIR = str(OUTPUT / "perfis")
 
 def _emit(payload: dict) -> None:
     print(json.dumps(payload, ensure_ascii=False), flush=True)
+
+
+TABS = ("videos", "posts", "destaques", "stories")
+
+
+def saved_sites():
+    data = Path(os.environ["LOCALAPPDATA"]) / "CapturaURL" if INSTALLED else BASE
+    state = data / "dados" / "estado.json"
+    cfg = json.loads(state.read_text("utf8")).get("cfg", {}) if state.exists() else {}
+    return site_defaults(cfg.get("sites", {}))
+
+
+def collection_command(args, stop):
+    sites = saved_sites()
+    tab = TABS.index(args.aba)
+    if args.cookies and args.cookies_file:
+        raise Problem("Escolha apenas uma forma de acesso.")
+    limit = getattr(args, "limite", 0)
+    if limit < 0:
+        raise Problem("O limite não pode ser negativo.")
+    if getattr(args, "data_inicio", "") or getattr(args, "data_fim", ""):
+        limit = 0
+    data = profile(stop, args.url, sites, tab, args.cookies, args.cookies_file, limit)
+    items = data["items"]
+    author = safe(data["author"])[:60]
+    if args.comando == "inspect-profile":
+        info = dict(
+            plataforma=data["source"],
+            nome_perfil=author,
+            quantidade_videos=sum(not i["photo"] for i in items),
+            quantidade_itens=len(items),
+            aviso=data["notice"],
+            aba=args.aba,
+            url_original=args.url.split("?")[0].split("#")[0],
+        )
+        _emit(dict(ok=True, tipo="inspect_profile", dados=info))
+        return 0
+    if args.sem_imagens and args.somente_imagens:
+        raise Problem("Revise o limite e os filtros de mídia.")
+    start = date.fromisoformat(args.data_inicio).isoformat() if args.data_inicio else ""
+    end = date.fromisoformat(args.data_fim).isoformat() if args.data_fim else ""
+    if start and end and end < start:
+        raise Problem("A data final deve ser igual ou posterior à inicial.")
+    selected = [
+        i
+        for i in items
+        if not (args.sem_imagens and i["photo"])
+        and not (args.somente_imagens and not i["photo"])
+        and (not start or i["date"] >= start)
+        and (not end or i["date"] and i["date"] <= end)
+    ][: args.limite or None]
+    if not selected:
+        raise Problem(
+            data["notice"] or "Nenhum item disponível para os filtros selecionados."
+        )
+    exact = bool(args.destino_exato.strip())
+    root = destination(args.destino_exato if exact else args.destino)
+    author = safe(args.nome_perfil.strip() or author)[:60]
+    folder = root if exact else root / author
+    results, failures = [], 0
+    for n, item in enumerate(selected, 1):
+        job = dict(
+            item,
+            sites=sites,
+            author=author,
+            name=f"{n:03}_{item['title']}",
+            fmt="foto" if item["photo"] else "mp4",
+            quality=args.qualidade,
+            dest=str(root),
+            exact=exact,
+            organize=True,
+            collision=0,
+            privacy="clean",
+        )
+        try:
+            result = transfer(
+                stop,
+                job,
+                lambda pct, msg: _emit(
+                    dict(ok=True, tipo="progresso", item=n, percentual=pct, detalhe=msg)
+                ),
+            )
+            results.append(dict(result, foto=item["photo"]))
+        except (Problem, OSError) as exc:
+            failures += 1
+            _emit(
+                dict(
+                    ok=False,
+                    tipo="falha_item",
+                    item=n,
+                    mensagem=str(exc)
+                    if isinstance(exc, Problem)
+                    else "Falha de conexão ou gravação.",
+                )
+            )
+    summary = dict(
+        estado="parcial" if failures else "concluido",
+        pasta_destino=str(folder),
+        baixados=len(results),
+        falhas=failures,
+        resumo=dict(
+            total_arquivos=len(results),
+            videos=sum(not x["foto"] for x in results),
+            limitacoes=[data["notice"]] if data["notice"] else [],
+        ),
+    )
+    if args.inventario_json and results:
+        inventory = folder / "inventario.json"
+        with inventory.open("x", encoding="utf8") as out:
+            json.dump(
+                dict(
+                    perfil=author,
+                    fonte=data["source"],
+                    arquivos=results,
+                    resumo=summary["resumo"],
+                ),
+                out,
+                ensure_ascii=False,
+                indent=2,
+            )
+        summary["inventario_caminho"] = str(inventory)
+    _emit(dict(ok=not failures, tipo="resultado_perfil", dados=summary))
+    return 2 if failures else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -165,6 +299,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Gera inventario.json com largura, altura, fonte e resumo",
     )
 
+    for command in (p_insp_prof, p_dl_prof):
+        command.add_argument("--aba", choices=TABS, help="Usar o mesmo motor da janela")
+
     # 5. schema (descoberta automática por agentes de IA)
     sub.add_parser(
         "schema", help="Exibe em JSON todos os comandos, parâmetros e pastas padrão"
@@ -190,15 +327,7 @@ def main(argv: list[str] | None = None) -> int:
             _emit(dict(ok=ok, version=VERSION, motores=values))
             return 0 if ok else 2
         if args.comando == "fetch":
-            data = (
-                Path(os.environ["LOCALAPPDATA"]) / "CapturaURL" if INSTALLED else BASE
-            )
-            state = data / "dados" / "estado.json"
-            sites = site_defaults(
-                json.loads(state.read_text("utf8"))["cfg"]["sites"]
-                if state.exists()
-                else {}
-            )
+            sites = saved_sites()
             video = args.formato == "mp4"
             quality = args.qualidade or ("best" if video else "192")
             if quality not in (QUALITY_FORMATS if video else ("128", "192", "320")):
@@ -270,10 +399,13 @@ def main(argv: list[str] | None = None) -> int:
                             ]
                         },
                         "inspect-profile": {
-                            "args": ["--url", "--cookies", "--cookies-file"]
+                            "args": ["--url", "--aba", "--cookies", "--cookies-file"],
+                            "abas": TABS,
                         },
                         "download-profile": {
+                            "abas": TABS,
                             "args": [
+                                "--aba",
                                 "--url",
                                 "--destino",
                                 "--destino-exato",
@@ -287,7 +419,7 @@ def main(argv: list[str] | None = None) -> int:
                                 "--sem-imagens",
                                 "--somente-imagens",
                                 "--inventario-json",
-                            ]
+                            ],
                         },
                     },
                 }
@@ -311,6 +443,25 @@ def main(argv: list[str] | None = None) -> int:
             )
             _emit({"ok": True, "tipo": "resultado", "dados": asdict(result)})
             return 0
+
+        if args.comando in ("inspect-profile", "download-profile"):
+            parsed = urlsplit(args.url)
+            if not args.aba and parsed.hostname in (
+                "instagram.com",
+                "www.instagram.com",
+                "m.instagram.com",
+            ):
+                args.aba = (
+                    "destaques"
+                    if parsed.path.startswith("/stories/highlights/")
+                    else "stories"
+                    if parsed.path.startswith("/stories/")
+                    else "videos"
+                    if getattr(args, "sem_imagens", False)
+                    else "posts"
+                )
+            if args.aba:
+                return collection_command(args, stop)
 
         if args.comando == "inspect-profile":
             info = inspect_profile(

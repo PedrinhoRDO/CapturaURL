@@ -103,3 +103,45 @@ button:disabled,.custom-option[aria-disabled=true] {opacity:.52;cursor:not-allow
 .sourceList[open] summary,.sourceList summary:hover {color:var(--primary);background:#eff6ff;border-radius:7px}
 .sourceList .setting-row {margin:0 14px;padding:9px 0}
 #customSitesList {gap:7px!important}
+
+.pick-tools,.pick-head,.pick-foot {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pick-tools {padding-top:6px}
+#unavailableBox {flex-wrap:wrap;line-height:1.45}
+#unavailableBox span {flex:1 1 230px}
+#picker {margin:auto;border:1px solid var(--border);border-radius:16px;width:min(940px,94vw);max-height:92vh;padding:0;color:inherit;background:var(--surface);box-shadow:0 16px 55px #10234435}
+#picker[open] {display:flex;flex-direction:column}
+#picker::backdrop {background:#101e355e}
+.pick-head,.pick-foot {padding:14px 20px;flex:none}
+.pick-head {border-bottom:1px solid var(--border)}
+.pick-head>div,#nextPage {margin-right:auto}
+#pickTitle {font-size:18px;margin-bottom:4px}
+#pickStatus,#pageNumber {font-size:13px;color:var(--text-sec)}
+.pick-foot {border-top:1px solid var(--border)}
+#tiles {padding:16px 20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;overflow:auto}
+.tile {font:inherit;text-align:left;background:var(--bg-app);color:inherit;border:2px solid transparent;border-radius:11px;overflow:hidden;cursor:pointer}
+.tile[aria-pressed=true] {border-color:var(--primary);background:#eaf1ff}
+.tile:hover {border-color:#86adf9}
+.tile-image {background:#e6edf8 center/cover;aspect-ratio:1.64;display:flex;padding:8px;justify-content:space-between;align-items:start}
+.tile-image span,.tile-image b {border-radius:6px;background:#13213ccc;color:white;font-size:12px;padding:4px 7px}
+.tile-image b {border:1px solid white;width:23px;height:23px;display:grid;place-content:center}
+.tile[aria-pressed=true] b {background:var(--primary)}
+.tile-label {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:8px;font-size:12px}
+#picker #tiles:empty {display:none}
+#screen-perfil .profile-info {flex:1 1 210px}
+#screen-perfil .avatar+div {min-width:0}
+#screen-perfil .avatar+div div+div {line-height:1.5}
+@media(max-width:900px){#tiles {grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+#tiles .tile-image {aspect-ratio:1.14;background-size:contain;background-repeat:no-repeat;background-color:#edf1f7}
+#igAccess {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:0!important}
+#igAccess .field-label {margin:0}
+#igSession {max-width:220px}
+#igHint {width:100%;margin:0!important}
+#highlightsSection {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#highlightsSection>div:first-child {margin:0!important;gap:12px;flex:auto;flex-wrap:wrap}
+.highlights-grid:empty {display:none}
+.highlights-grid:not(:empty) {order:3;width:100%}
+.pick-tools {padding:0}
+#unavailableBox {padding:10px 12px}
+.tile-image small {align-self:center;color:#334155;order:1;margin:auto}
+.tile-image b {order:2}
