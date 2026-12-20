@@ -15,10 +15,10 @@ function Install-CapturaURL([string]$Setup, [string]$Version) {
     if (!$report.ok -or $report.version -ne $Version) { throw 'Instalação incorreta' }
 }
 
-$previous = "$env:RUNNER_TEMP\CapturaURL-1.2.0.exe"
-Invoke-WebRequest 'https://github.com/PedrinhoRDO/CapturaURL/releases/download/v1.2.0/CapturaURL-Setup.exe' -OutFile $previous
-if ((Get-FileHash $previous).Hash -ne '087F8A1041A5D4381231563553780631830B80115326B88DF50E34975CB26865') { throw 'Hash da versão anterior divergente' }
-Install-CapturaURL $previous '1.2.0'
+$previous = "$env:RUNNER_TEMP\CapturaURL-1.2.1.exe"
+Invoke-WebRequest 'https://github.com/PedrinhoRDO/CapturaURL/releases/download/v1.2.1/CapturaURL-Setup.exe' -OutFile $previous
+if ((Get-FileHash $previous).Hash -ne 'DD874C94EC0AC9FFEC2C178E73282A71FB58515C074D048A2A671609CB3C8B05') { throw 'Hash da versão anterior divergente' }
+Install-CapturaURL $previous '1.2.1'
 New-Item -ItemType Directory -Force $data | Out-Null
 Set-Content "$data\preservar.txt" 'teste'
 Install-CapturaURL "$PWD\work\release\CapturaURL-Setup.exe" (Get-Content baixador/VERSION -Raw).Trim()

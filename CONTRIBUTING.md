@@ -25,7 +25,7 @@ A automação abre janelas, usa mídia gerada localmente e serve apenas em loopb
 
 A publicação oficial é feita por mantenedores com permissão para enviar tags ao repositório. Uma alteração na documentação não exige nova versão.
 
-A versão 1.0 usa a tag v1.0.0. As tags v1.1.1 e v1.1.2 pertencem à numeração antiga. A partir de 1.2.0, use sempre uma versão superior à última publicada. Antes de publicar, a automação instala a 1.2.0 em um Windows temporário, executa o instalador novo e verifica os motores, a pasta de dados, o PATH, o atalho e a abertura do aplicativo.
+A versão 1.0 usa a tag v1.0.0. As tags v1.1.1 e v1.1.2 pertencem à numeração antiga. A partir de 1.2.0, use sempre uma versão superior à última publicada. Antes de publicar, a automação instala a 1.2.1 em um Windows temporário, executa o instalador novo e verifica os motores, a pasta de dados, o PATH, o atalho e a abertura do aplicativo.
 
 1. Revise as mudanças e atualize [baixador/VERSION](baixador/VERSION) no formato `X.Y.Z`, sem o prefixo `v`.
 2. Com a alteração integrada à branch `main`, sincronize a cópia local e execute os testes e a compilação acima. Confira o instalador antes de prosseguir.
