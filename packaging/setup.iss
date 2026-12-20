@@ -22,7 +22,7 @@ Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 [Files]
 Source: "..\work\release\embed-3.13.17\*"; DestDir: "{tmp}\py"; Flags: dontcopy
 Source: "..\work\release\pip-26.3.1-py3-none-any.whl"; DestDir: "{tmp}\py"; DestName: "pip.whl"; Flags: dontcopy
-Source: "windows.lock"; DestDir: "{tmp}\py"; Flags: dontcopy
+Source: "requirements.txt"; DestDir: "{tmp}\py"; Flags: dontcopy
 Source: "..\work\release\embed-3.13.17\*"; DestDir: "{app}\runtime"; Flags: ignoreversion
 Source: "{tmp}\libs\*"; DestDir: "{app}\runtime\libs"; Excludes: "\bin\*,\Scripts\*,__pycache__\*,*.pyc,\PySide6\qml\*,\PySide6\examples\*"; Flags: external recursesubdirs ignoreversion
 Source: "..\work\release\winexe.exe"; DestDir: "{app}"; DestName: "CapturaURL.exe"; Flags: ignoreversion
@@ -63,7 +63,7 @@ begin
   Page.Show;
   try
     ExtractTemporaryFiles('{tmp}\py\*');
-    if not Exec(ExpandConstant('{tmp}\py\python.exe'), '-B -m pip --isolated install --disable-pip-version-check --no-input --no-deps --no-compile --only-binary=:all: --require-hashes --target "..\libs" -r windows.lock', ExpandConstant('{tmp}\py'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code<>0) then
+    if not Exec(ExpandConstant('{tmp}\py\python.exe'), '-B -m pip --isolated install --disable-pip-version-check --no-input --no-deps --no-compile --only-binary=:all: --require-hashes --target "..\libs" -r requirements.txt', ExpandConstant('{tmp}\py'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code<>0) then
       Result:='Falha ao baixar ou validar as dependências. Verifique a conexão e o espaço disponível e tente novamente.';
   finally
     Page.Hide;

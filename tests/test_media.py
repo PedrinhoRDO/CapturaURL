@@ -74,6 +74,7 @@ class TestControls(unittest.TestCase):
 class TestTransfer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        Path('work').mkdir(exist_ok=True)
         cls.temp = tempfile.TemporaryDirectory(dir=Path("work").resolve())
         cls.root = Path(cls.temp.name)
         cls.ctx = sample(cls.root / "http")

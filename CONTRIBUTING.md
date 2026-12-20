@@ -8,7 +8,7 @@ Com Python 3.13 x64, PowerShell e Inno Setup 6 no Windows, execute na raiz do re
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-deps --require-hashes -r packaging/windows.lock
+.\.venv\Scripts\python.exe -m pip install --no-deps --require-hashes -r packaging/requirements.txt
 New-Item -ItemType Directory -Force work
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe tests/window.py
@@ -72,3 +72,9 @@ capturaurl download-profile --url "$perfil" --aba stories --cookies firefox --se
 ```
 
 O teste manual usa uma pasta temporária, exige um MP4 com vídeo e duração positiva e verifica a decodificação até o fim. Escolha um perfil com vídeo ativo na aba solicitada. A saída informa duração, tamanho e presença de áudio.
+
+## Verificações automáticas
+
+Ao abrir uma proposta de alteração para a main, confira os resultados do CodeQL e dos testes no Windows. A automação de testes valida os hashes, executa a suíte e compila o instalador sem publicá-lo. A publicação continua separada e depende de uma tag de versão.
+
+O Dependabot verifica semanalmente as ações do GitHub e os dois arquivos de dependências Python. Revise as propostas antes de integrar. Mantenha as versões diretas de requirements.txt sincronizadas com packaging/requirements.txt, que inclui as dependências transitivas e seus hashes para Windows x64. Confira também o Python incorporado e o pip em packaging/build.ps1, que ficam fora desses manifestos.
