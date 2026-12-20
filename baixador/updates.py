@@ -11,15 +11,21 @@ REPO = "PedrinhoRDO/CapturaURL"
 ASSET = "CapturaURL-Setup.exe"
 
 
+# Publicações anteriores à redefinição da versão inicial.
+LEGACY_TAGS = {"v1.1.1", "v1.1.2"}
+
+
 def candidate(release):
     tag = release.get("tag_name", "")
     if (
         release.get("draft")
         or release.get("prerelease")
+        or tag in LEGACY_TAGS
         or not re.fullmatch(r"v\d+\.\d+\.\d+", tag)
     ):
         return None
-    if tuple(map(int, tag[1:].split("."))) <= tuple(map(int, VERSION.split("."))):
+    current = VERSION + ".0" if VERSION.count(".") == 1 else VERSION
+    if tuple(map(int, tag[1:].split("."))) <= tuple(map(int, current.split("."))):
         return None
     url = f"https://github.com/{REPO}/releases/download/{tag}/{ASSET}"
     for asset in release["assets"]:

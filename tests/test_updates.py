@@ -21,3 +21,15 @@ class Updates(unittest.TestCase):
         asset.update(browser_download_url=url,digest=None)
         with self.assertRaises(ValueError):
             candidate(release)
+
+    def test_reset_to_1_0(self):
+        from unittest.mock import patch
+        with patch("updates.VERSION", "1.0"):
+            for tag in ("v1.0.0", "v1.1.1", "v1.1.2"):
+                self.assertIsNone(candidate({"tag_name": tag}))
+            tag = "v1.0.1"
+            asset = {
+                "browser_download_url": f"https://github.com/{REPO}/releases/download/{tag}/{ASSET}",
+                "digest": "sha256:" + "1" * 64,
+            }
+            self.assertEqual(candidate({"tag_name": tag, "assets": [asset]})[0], tag)

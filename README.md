@@ -22,6 +22,8 @@ Confira a prévia da mídia e escolha o formato, a qualidade e a pasta antes de 
 
 ## Instalação
 
+**Se você usa a versão 1.1.1 ou 1.1.2**, feche o CapturaURL e execute o instalador da 1.0 sobre a instalação atual. A numeração foi reiniciada, por isso essas duas versões não oferecem a 1.0 automaticamente.
+
 1. Reserve cerca de **4 GB livres** e mantenha a conexão com a internet durante a instalação.
 2. Execute `CapturaURL-Setup.exe`. O instalador inclui Python e baixa os componentes necessários. Você pode instalar sem privilégios de administrador.
 3. Abra o menu **Iniciar**, procure **CapturaURL** e abra o aplicativo.

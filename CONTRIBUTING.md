@@ -25,12 +25,15 @@ A automação abre janelas, usa mídia gerada localmente e serve apenas em loopb
 
 A publicação oficial é feita por mantenedores com permissão para enviar tags ao repositório. Uma alteração na documentação não exige nova versão.
 
+A versão 1.0 usa a tag v1.0.0. As tags v1.1.1 e v1.1.2 pertencem à numeração antiga e o atualizador as ignora. Não reutilize essas tags. Instalações antigas precisam migrar manualmente ou aguardar uma versão superior a 1.1.2.
+
 1. Revise as mudanças e atualize [baixador/VERSION](baixador/VERSION) no formato `X.Y.Z`, sem o prefixo `v`.
 2. Com a alteração integrada à branch `main`, sincronize a cópia local e execute os testes e a compilação acima. Confira o instalador antes de prosseguir.
 3. No commit testado, crie e envie a tag correspondente. Os comandos abaixo pressupõem que `origin` aponta para o repositório oficial.
 
 ```powershell
 $version = (Get-Content baixador/VERSION -Raw).Trim()
+if ($version -eq '1.0') { $version = '1.0.0' }
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Versão inválida' }
 git tag -a "v$version" -m "CapturaURL $version"
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar a tag' }

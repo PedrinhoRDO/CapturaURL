@@ -46,6 +46,8 @@ from updates import VERSION, latest, download
 import os
 import subprocess
 
+DISPLAY_VERSION = "V" + VERSION
+
 DEFAULT = dict(
     theme="light",
     motion=True,
@@ -175,7 +177,7 @@ class Bridge(QObject):
             return
         del self.requests[key]
         if key == "engines":
-            self.emit("engines", value=result or {}, error=err, version=VERSION)
+            self.emit("engines", value=result or {}, error=err, version=DISPLAY_VERSION)
             if not self.closing and os.environ.get("CAPTURAURL_INSTALLED"):
                 self.check_release()
         elif key in ("latest", "installer"):
@@ -564,7 +566,7 @@ class Window(QWebEngineView):
         html = (
             html.replace("<head>", "<head>" + csp)
             .replace("</style>", css + "</style>")
-            .replace("v1.0", "v" + VERSION)
+            .replace("v1.0", DISPLAY_VERSION)
         )
         if not self.bridge.cfg["motion"]:
             html = html.replace("<body>", '<body class="no-motion">')
