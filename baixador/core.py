@@ -419,10 +419,13 @@ def _resolver_binario(nome_padrao: str, exe_windows: str) -> str:
     return str(candidato) if os.environ.get("CAPTURAURL_INSTALLED") else nome_padrao
 
 
+INSTAGRAM_PROFILE_HOSTS = frozenset({"instagram.com", "www.instagram.com", "m.instagram.com"})
+
+
 def _normalizar_url_perfil(url: str) -> str:
     limpa = url.strip()
     parsed = urlparse(limpa)
-    if "instagram.com" in parsed.netloc.lower():
+    if parsed.hostname in INSTAGRAM_PROFILE_HOSTS:
         caminho = parsed.path.rstrip("/") + "/"
         return f"https://www.instagram.com{caminho}"
     return limpa
@@ -440,7 +443,7 @@ def inspect_profile(
     url_limpa = _normalizar_url_perfil(url)
 
     # Instagram de perfil: yt-dlp [instagram:user] não extrai perfis; usar gallery-dl
-    if "instagram.com" in urlparse(url_limpa).netloc.lower():
+    if urlparse(url_limpa).hostname in INSTAGRAM_PROFILE_HOSTS:
         gdl_exe = gallery_dl_bin or _resolver_binario("gallery-dl", "gallery-dl.exe")
         username = urlparse(url_limpa).path.strip("/").split("/")[0] or "Perfil_Instagram"
         url_posts = f"https://www.instagram.com/{username}/posts/"
@@ -603,7 +606,7 @@ def download_profile(
             destino.mkdir(parents=True, exist_ok=True)
 
     # Fluxo dedicado para perfis do Instagram (gallery-dl baixa vídeos, imagens e destaques e organiza nas pastas)
-    if "instagram.com" in urlparse(url_limpa).netloc.lower():
+    if urlparse(url_limpa).hostname in INSTAGRAM_PROFILE_HOSTS:
         username = urlparse(url_limpa).path.strip("/").split("/")[0] or "Perfil_Instagram"
         if not destino_exato and not nome_perfil.strip():
             pasta_perfil = destino / sanitizar_nome_windows(username, limite=60)
@@ -874,18 +877,6 @@ def download_profile(
                 gdl_cmd.extend(["--cookies-from-browser", cookies_browser])
             gdl_cmd.append(url_limpa)
             subprocess.run(gdl_cmd, capture_output=True, text=True, check=False, shell=False, **_WIN_NO_WINDOW)
-
-            if "instagram.com" in url_limpa.lower():
-                if on_progress:
-                    on_progress({"percentual": 95, "detalhe": "Baixando destaques do Instagram (gallery-dl)..."})
-                hl_url = url_limpa.rstrip("/") + "/highlights/"
-                hl_cmd = [gdl_exe, "--config-ignore", "--dest", str(pasta_destaques)]
-                if cookies_file.strip():
-                    hl_cmd.extend(["--cookies", cookies_file.strip()])
-                elif cookies_browser:
-                    hl_cmd.extend(["--cookies-from-browser", cookies_browser])
-                hl_cmd.append(hl_url)
-                subprocess.run(hl_cmd, capture_output=True, text=True, check=False, shell=False, **_WIN_NO_WINDOW)
 
     return {
         "estado": "concluido",

@@ -22,6 +22,7 @@ from xml.etree import ElementTree
 import psutil
 import requests
 from core import (
+    INSTAGRAM_PROFILE_HOSTS,
     protected_folder,
     _WIN_NO_WINDOW,
     DIRECT_EXTS,
@@ -728,11 +729,7 @@ def profile(stop, url, sites, tab, browser="", cookies_file="", limit=0, overvie
         raise Problem(
             "Stories e sessão de perfil estão disponíveis apenas para o Instagram."
         )
-    if source == "Instagram Reels" and u.hostname not in (
-        "instagram.com",
-        "www.instagram.com",
-        "m.instagram.com",
-    ):
+    if source == "Instagram Reels" and u.hostname not in INSTAGRAM_PROFILE_HOSTS:
         raise Problem("Cole um link de perfil de instagram.com.")
     if u.path.lower().endswith((".rss", ".xml")) and source != "Instagram Reels":
         channel = ElementTree.fromstring(small(stop, url, sites)).find("channel")

@@ -14,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from core import (
+    INSTAGRAM_PROFILE_HOSTS,
     QUALITY_FORMATS,
     BaixadorError,
     download_profile,
@@ -446,11 +447,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.comando in ("inspect-profile", "download-profile"):
             parsed = urlsplit(args.url)
-            if not args.aba and parsed.hostname in (
-                "instagram.com",
-                "www.instagram.com",
-                "m.instagram.com",
-            ):
+            if not args.aba and parsed.hostname in INSTAGRAM_PROFILE_HOSTS:
                 args.aba = (
                     "destaques"
                     if parsed.path.startswith("/stories/highlights/")

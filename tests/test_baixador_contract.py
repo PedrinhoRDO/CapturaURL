@@ -27,5 +27,29 @@ class TestBaixadorCore(unittest.TestCase):
         self.assertEqual(sanitizar_nome_windows('Video: 3D / Luz? <v1>'), "Video 3D Luz v1")
 
 
+class TestInstagramProfileHosts(unittest.TestCase):
+    def test_profile_hosts(self):
+        from core import _normalizar_url_perfil
+
+        for host in ("instagram.com", "WWW.INSTAGRAM.COM", "m.instagram.com"):
+            with self.subTest(host=host):
+                self.assertEqual(
+                    _normalizar_url_perfil(f"https://{host}/perfil?ref=teste"),
+                    "https://www.instagram.com/perfil/",
+                )
+
+    def test_other_domains_unchanged(self):
+        from core import _normalizar_url_perfil
+
+        for url in (
+            "https://example.org/instagram.com",
+            "https://example.org/?ref=instagram.com",
+            "https://instagram.com.example.org/perfil",
+            "https://outroinstagram.com/perfil",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(_normalizar_url_perfil(url), url)
+
+
 if __name__ == "__main__":
     unittest.main()
